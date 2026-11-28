@@ -5,7 +5,7 @@ WORKDIR /app
 
 # Install Docusaurus dependencies & build docs
 COPY package.json package-lock.json* ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 COPY docusaurus.config.ts sidebars.ts tsconfig.json ./
 COPY docs ./docs
 COPY src ./src
@@ -15,12 +15,12 @@ RUN npm run build
 # Install CMS backend dependencies
 WORKDIR /app/cms
 COPY cms/package.json cms/package-lock.json* ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 
 # Install CMS frontend dependencies
 WORKDIR /app/cms/web
 COPY cms/web/package.json cms/web/package-lock.json* ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 
 # Copy CMS source and build both backend + frontend SPA
 WORKDIR /app/cms

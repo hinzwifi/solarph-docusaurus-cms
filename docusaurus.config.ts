@@ -8,7 +8,8 @@ const config: Config = {
   favicon: 'img/favicon.ico',
 
   future: {
-    v4: true,
+    v4: false,
+    faster: false,
   },
 
   url: 'https://solarph-handbook.example.com',
