@@ -1,0 +1,39 @@
+---
+sidebar_position: 3
+---
+
+import SolarSizingCalculator from '@site/src/components/SolarSizingCalculator';
+
+# Sizing Your Solar System
+
+Before requesting quotes from installers, calculate your actual **kWh demand** and understand when you use electricity. Two houses with the same ₱12,000 monthly bill may need completely different setups depending on daytime vs. nighttime aircon use.
+
+## Interactive Solar Sizing Calculator
+
+Adjust the sliders below using the **total kWh** and **₱/kWh rate** from your latest electric bill:
+
+<SolarSizingCalculator />
+
+## How the Sizing Math Works
+
+### 1. Start with kWh, Not Just Pesos
+Utility rates vary from ₱11/kWh to ₱18/kWh across the Philippines. Divide your monthly bill by your effective ₱/kWh rate (or read the **Total kWh** line directly on your bill):
+- **Example:** `750 kWh / month` ÷ `30 days` = **`25 kWh / day`** average consumption.
+
+### 2. Solar Array Size (`kWp`)
+In the Philippines, each **1 kWp** of properly oriented, unshaded solar panels generates roughly **3.5 to 4.2 kWh/day** on average across sunny and cloudy months (~3.8 kWh/day is a safe planning baseline).
+- To cover `25 kWh / day`: `25 ÷ 3.8` ≈ **`6.6 kWp`** → typically rounded up to an **8 kWp** array (e.g., 13–14 × 620W panels) to account for summer heat derating and rainy days.
+
+### 3. Battery Size (`kWh` Usable)
+Only size a battery for your **nighttime loads (4:00 PM – 8:00 AM)** plus your desired brownout reserve, using **80% Depth of Discharge (DoD)** for LiFePO4:
+- **1× 1.5 HP Inverter AC overnight (8–10 hrs):** ~7–9 kWh → **1× 16 kWh (51.2V 314Ah) battery** (12.8 kWh usable) covers the night with room for a fridge, fans, and router.
+- **2× 1.5 HP Inverter ACs overnight:** ~14–18 kWh → **2× 16 kWh batteries (32 kWh)** are needed to avoid switching back to the grid around 2:00 AM.
+
+## Common Beginner Mistakes to Avoid
+
+- **Sizing panels for your current bill, then adding 2 aircons later:** Always mention planned appliances (new ACs, water heaters, or an EV) so your inverter has headroom for expansion.
+- **Ignoring roof space limits:** A modern 620W panel measures roughly **2.38 m × 1.13 m (~2.7 m²)**. An 8 kWp array (13 panels) needs at least **35–40 m²** of unshaded, South/East/West-facing roof space.
+- **Confusing kW, kWp, and kWh:**
+  - **kW** = instantaneous power (how fast appliances draw electricity)
+  - **kWp** = maximum rated panel capacity under lab test conditions
+  - **kWh** = energy consumed or generated over time (what your meter bills you for)

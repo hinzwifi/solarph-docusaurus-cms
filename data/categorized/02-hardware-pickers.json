@@ -1,0 +1,718 @@
+{
+  "category": "02-hardware-pickers",
+  "total_matched": 1250,
+  "exported_count": 40,
+  "threads": [
+    {
+      "id": "1sxy571",
+      "title": "Andito lang pala sa pinas pinaka malaking solar farm sa mundo",
+      "selftext": "Gravi mga dambuhalang battery setup😁",
+      "score": 1420,
+      "num_comments": 119,
+      "helpfulness": 1658,
+      "created_utc": 1777374263,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t4szvo",
+      "title": "TARGET NG MERALCO NA HABULIN ANG MGA HINDI REHISTRADONG SOLAR PANEL INSTALLATIONS",
+      "selftext": "sa isang pagdinig ng Senate Committee on Energy, nanawagan ang Meralco na magkaroon ang crackdown laban sa tinatawag na \"guerilla\" installations ng solar panels. \n\nIkinababahala ni Meralco Vice President at Head of Utility Economics Lawrence Fernandez ang mga hindi rehistradong solar panel installations dahil sa safety issues, lalo na kung hindi ito dumaan sa masusing inspeksyon ng mga otoridad.\n\nCtto: @situationreportph",
+      "score": 727,
+      "num_comments": 356,
+      "helpfulness": 1439,
+      "created_utc": 1778016378,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 6,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 5,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vhrv6c",
+      "title": "Solar setup success",
+      "selftext": "✅ Solis 6kw inverter  \n✅ 12 650w panels  \n✅ Dyness 16kw battery  \n✅ No net metering\n\nThank you Lord sa libreng araw.\n\nWith proper solar setup and DISCIPLINE, we can achieve sustainable energy in our households.\n\nThank you sa aming installer, G-Power Solartech Solutions. 🎉",
+      "score": 545,
+      "num_comments": 64,
+      "helpfulness": 673,
+      "created_utc": 1786080966,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 18,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1usqtuu",
+      "title": "Solar DIY my experience and breakdown",
+      "selftext": "**Disclaimer:** I’m not a licensed electrician or professional solar installer. I spent months researching the system design, equipment manuals, and installation practices before starting this project. I also have an engineering background and some hands-on electrical experience. This post simply documents my DIY installation—always verify local electrical codes and follow the manufacturer’s instructions.\n\n# DIY 10kW Solar Installation (Philippines)\n\n**Background**\n\nOur house consumes an average of **600 kWh per month**, with peak consumption reaching **900 kWh/month** during the recent summer months.\n\nOur typical loads include:  \n\\-Two split-type inverter air conditioners  \n\\-Refrigerator  \n\\-Gaming computer  \n\\-Lights  \n\\-Other household appliances\n\nOnce the solar system is fully operational, I also plan to use our **4 HP floor-standing air conditioner**, which has a rated power consumption of around **3.5 kW**, whenever solar production is high.\n\nI decided to install the solar panels on our garage roof because it provides:  \n\\-Maximum sun exposure  \n\\-Minimal shading  \n\\-Easier installation and maintenance\n\nKeeping the panels free from shading is very important. Even partial shading can create hotspots, reduce power generation, and accelerate panel degradation.  \nI also placed the inverter, combiner box, and batteries in our lanai. This keeps the equipment outside the house for better ventilation and provides additional safety in the unlikely event of a fire. The only downside is the additional cost of longer cable runs.\n\n# Components\n\nFor the main components, I chose:  \n**-Solis 10 kW Single-Phase Hybrid Inverter**  \n**-16 × Jinko 640 W solar panels (10.24 kWp total)**  \n**-2 × Pylontech Fidus Plus 16 kWh batteries**\n\nI believe these are among the top solar brands currently available.  \nI purchased all the major components, solar mounting rails, and **6 mm² PV solar cable** from **IAN Solar (EDSA/Cavite)**.\n\nFor the protection devices, I chose **Suntree** products. Unfortunately, the local distributors were out of stock, so I had to order everything from Shopee. The platform fees and markups nearly doubled the prices compared to distributor pricing.\n\nI also bought the necessary installation tools from Shopee, including MC4 crimpers, cable strippers, ferrule crimpers, and other electrical tools. A cordless drill is almost essential for an installation like this.\n\nFor the AC wiring, I wanted high-quality cable, so I used **Phelps Dodge**. Since the inverter is approximately **25 meters** away from my main service panel, I needed roughly **150 meters** of cable.  \nTo keep everything organized and protected, I also installed **HDPE conduit** and **PVC raceways**.\n\n# Installation\n\nInstalling the solar panels and completing the PV wiring took an entire day, even with **five people** working on the installation. I asked some personnel from our company to help while I supervised and guided the installation.\n\nThe electrical work was by far the most time-consuming part of the project. It was completed by just **two people**—myself and a skilled laborer.  \nFor most of the AC wiring, I used **#6 (14 mm²) Phelps Dodge wire** to support the house loads. For the isolated grid-only loads, I used **#10 (5.5 mm²)** cable.  \nPulling the wires, routing them through the PVC raceways, mounting the inverter, installing the batteries, and completing the wiring took us almost **five days**.\n\nWiring the protection devices required a lot of patience and attention to detail. I used ferrule sleeves and pin terminals instead of inserting bare copper conductors directly into the breakers. Every connection was verified using a multimeter before energizing the system.\n\nIn total, I used approximately:  \n**-170 meters of 14 mm² cable**  \n**-150 meters of 5.5 mm² cable**\n\nFor the backup circuit, I wired almost the entire house except for the **4 HP floor-standing air conditioner** and the **two water heaters**, which remain connected as grid-only loads.\n\n**Important Note About Meralco’s Supply**  \nAfter watching numerous YouTube videos and doing my own research, I found that **Meralco commonly supplies a single-phase, three-wire (split-phase) system consisting of L1, L2, and N (the grounded service conductor).**  \nMost single-phase hybrid inverters, including mine, are designed for **L, N, and PE**, which can cause confusion during installation.  \nFortunately, according to Solis documentation and their technical seminars, their single-phase hybrid inverter can still be used with Meralco’s split-phase supply when installed correctly.\n\n# ## Cost Breakdown\n\n₱68,000  - Solis 10 kW Hybrid Inverter  \n₱105,600 - Jinko 640 W Panels (16 pcs)  \n₱226,000 - 2× Pylontech Fidus Plus Batteries  \n₱7,000   - 6 mm² PV Cable (50 m)  \n₱15,000  - Solar Rails & Mounts  \n₱4,500   - Suntree ATS  \n₱17,000  - Suntree Breakers & SPDs 😅  \n₱1,900   - Zentec Pro DC MCCB 250 A  \n₱4,000   - Combiner Box (70 × 50 cm)  \n₱5,000   - HDPE Conduit  \n₱1,500   - Ground Rod  \n₱3...",
+      "score": 509,
+      "num_comments": 60,
+      "helpfulness": 629,
+      "created_utc": 1783697116,
+      "category_scores": {
+        "01-start-here": 12,
+        "02-hardware-pickers": 23,
+        "03-costs-and-installers": 18,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 20
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tumg1b",
+      "title": "Another kickback galing sa natural resources😁",
+      "selftext": "MANDATORY CERTIFICATION SA SOLAR\n\nIsinusulong ng Department of Trade and Industry (DTI) na isailalim sa madatory product certification program ang mga solar energy equipment tulad ng solar panels at battery. Ito ay upang matiyak umano ang kaligtasan at kalidad ng mga ito",
+      "score": 402,
+      "num_comments": 53,
+      "helpfulness": 508,
+      "created_utc": 1780394778,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 5,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tck5zn",
+      "title": "Last night proved my decision to go solar is worth it.",
+      "selftext": "Maraming nagpapasolar na ang main motivation is to save on electricity costs, at gets ko naman yun. Pero ako ever since naging viable ang home solar setup, ang main motivation ko talaga is yung peace of mind at comfort na kahit mag brown out, hindi ako mamamatay sa init at mangangapa sa dilim. Pero syempre bonus pa rin yung savings sa bill.\n\nLess than a month pa lang yung solar system namin sa bahay at kagabi, napatunayan ko na tama nga talaga yung motivation ko. Nagkaron ng rotating brown out at kasama yung area namin sa apektado. Kahit nagmahal ang solar recently dahil sa war, pinush ko na rin talaga kasi nga iniisip ko baka magkaron ng rotating brownouts dahil sobrang init na lately.\n\nAnyway, nanunuod kami ng Netflix kagabi ng biglang tumawag mama ko (malapit lang din sila dito samin nakatira), sabi nagbrownout na daw sa kanila. Kami naman dito sa bahay hindi namin alam kasi may battery naman yung system namin at nagdisconnect lang sya sa grid nung nagbrownout.\n\nEtong scenario mismo na to ang dahilan kung bakit gusto ko magpakabit ng solar with battery. I'm glad na nakapagpakabit na kami bago pa magstart yung rotating brownouts. Buti na lang enough yung battery namin to last until sunrise so kahit tumagal pa yung brownout ay okay lang. Although bumalik din naman yung kuryente around 12 midnight.\n\nKayo ano sa tingin nyo? Mas marami pa kayang mamotivate magpakabit ng solar kahit mahal dahil sa rotating brownouts?",
+      "score": 371,
+      "num_comments": 54,
+      "helpfulness": 479,
+      "created_utc": 1778724007,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1x746ts",
+      "title": "30k Monthly Savings",
+      "selftext": "Sharing my experience after installing a hybrid solar system at home. Hopefully, this helps anyone in the Philippines considering going solar.\n\n☀️ My Solar Setup\n\n\\- Solar panels: AIKO Bifacial — 25.74 kWp (39 panels × 660W)\n\n\\- Inverters: Deye Hybrid Inverters with Wi-Fi dongles — 24 kW total (2 × 12 kW)\n\n\\- Battery storage: 32 kWh LiFePO₄ batteries (2 × 16 kWh)\n\n\\- Total investment: ₱1.160 million\n\n\\- Net metering: Still being processed with Meralco\n\n💸 Before vs. After Solar\n\nHere's what my actual Meralco bills looked like:\n\nMonth| Meralco Bill\n\nJuly — Pre-solar| ₱38,792.16\n\nAugust — Pre-solar| ₱30,228.09\n\nSeptember — Post-solar| ₱7,647.74\n\nOctober — Post-solar| ₱7,152.90\n\nMy average monthly bill went from ₱34,510 to ₱7,400.\n\nThat's an average reduction of approximately ₱27,110 per month, or 78.5%!\n\nBased on these initial numbers, the simple payback period is around 43 months, assuming the savings remain consistent. My original target was 36–40 months, but I'll have a better picture once net metering is approved and I have more months of data.\n\n🚗 Bonus: EV Charging Savings\n\nI also got an EV, so I'm saving on fuel costs as well. I'm essentially using the solar-generated electricity to help power my transportation, which makes the overall economics even more attractive.\n\n🌧️ Installation During the Rainy Season\n\nOne concern I had was potential roof leaks. The system was installed during the rainy season, and so far, no leaks! Of course, I'll continue monitoring it over the coming months.\n\n⚡ What's Next?\n\nNet metering is still in process, and I'm hoping Meralco completes the process by the end of the month. Once that's finalized, I'll have a clearer picture of how much additional value I can get from exporting excess electricity to the grid.\n\nWith the possibility of another strong El Niño and rising concerns about electricity costs, I think more Filipino households should at least explore whether solar makes financial sense for them.\n\nIt's a substantial upfront investment, but the combination of lower electricity bills, battery backup during brownouts, and EV charging savings makes it worth considering.\n\nFor those who already have solar installed in the Philippines:\n\n\\- How long did your Meralco net-metering application take?\n\n\\- What was your actual payback period?\n\n\\- How has your system performed during prolonged cloudy or rainy periods?\n\nHappy to share more about my experience!",
+      "score": 297,
+      "num_comments": 76,
+      "helpfulness": 449,
+      "created_utc": 1792116592,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 15,
+        "03-costs-and-installers": 13,
+        "04-net-metering-and-permits": 11,
+        "05-troubleshooting-and-faqs": 6
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tdx9vn",
+      "title": "Solar PAYING OFF!",
+      "selftext": "We just got hit with the rotational brownout this evening. \n\nBut I’m typing this with Internet working, fans on, while everyone else in our townhouse is completely lights out. \n\nAnd my God, we don’t have to sit around, all hot and bored waiting for power to come back, ever again!\n\nI’m so happy I pursued solar after the war. That was a wake-up call to how vulnerable everything was with imports - oil, forex rates. Brownouts was definitely on the horizon\n\nWe already knew our house couldn’t do zero-bill. But we could get some savings, and most importantly, we could get some energy independence\n\nBatteries are expensive, but being able to remove some reliance from Meralco? Absolutely worth it!\n\nWe finished installing just this May, so haven’t gotten the latest bill yet. But one brownout and we already immediately feel the ROI of solar",
+      "score": 316,
+      "num_comments": 52,
+      "helpfulness": 420,
+      "created_utc": 1778853690,
+      "category_scores": {
+        "01-start-here": 1,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tfcdi3",
+      "title": "My 8KW System is now at capacity.",
+      "selftext": "Hello everyone! I have been sharing here my solar pv system journey to inspire and promote literacy to others…\n\nAs I have been enjoying the green energy from the sun, I caught up a disease called “upgraditis”. Mind you, it is real before (from other hobbies) and it is real now!!\n\nOur household demand has increased since then adding several appliances. Also, talk about decreased efficiency of the PV system because of extreme heat nowadays.\n\n\\- Ice Maker for (Pure Ice business)  \n\\- Chevy Spark EUV (https://www.reddit.com/r/CarsPH/s/Ox01OVBuzR) \n\nWith that, my previous system is not enough anymore. I ran to empty batteries in the morning. I constant have to draw power from the grid.\n\nSo here I am in deep thoughts and urge due to my disease 😅🤣 called up my trusted installer and designed a slight change in my setup (that is helpful to my wallet and to the inverter as well).\n\nWhat we have changed:  \nFrom 14pcs 590W panels to 18pcs (kaya pa gawing 20 but we leave some for the spare);  \nMoved Ice Maker and EV wall charger to Home Load (Grid Side)  \nBattery will only supply essential loads; Grid Load will be supplied by excess PV harvest in day time and by grid at night  \nRe-wire the inverter’s 8AWG to 6AWG to ensure wire is enough for the power that will pass thru the inverter.\n\nThe result:  \nAdditional 2KW max harvest on top of the previous setup;  \nI can now continue to run my Ice Maker 24/7 without worrying that my essential loads will be affected.  \nMagaan na yung work load ni Inverter and I am back to the previous experience where my battery got full charged at 10/11am.\n\nYun lang! You can ask me here from the perspective of a user with minimal knowledge on how these things work.\n\nThank you everyone!",
+      "score": 290,
+      "num_comments": 57,
+      "helpfulness": 404,
+      "created_utc": 1778983878,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1u705ze",
+      "title": "Our 6-month Solar System Update",
+      "selftext": "Total electric bill paid ₱70.66, breakdown below:\n\nDecember 2025 - ₱5.60\n\nJanuary 2026 - ₱5.60\n\nFebruary 2026 - ₱30.61\n\nMarch 2026 - ₱5.60\n\nApril 2026 - ₱5.60\n\nMay 2026 - ₱17.65\n\n\n\n\\- A zero bill is not possible unless you have net-metering, and your solar system will produce more than you consume, or completely go off-grid. It will also depend on whether your DU charges a minimum amount.\n\n\\- If you notice, every 3 months (quarter), I get billed more than the minimum amount of ₱5.60. I need to run my meter and consume at least 1kWh so that my account with my electric provider does not get tagged as inactive.\n\n\\- I have manually switched to off-grid since my solar system was installed last November. Our house primarily runs off of the energy harvested during the day and from the battery during the night.\n\nThe best part? No more power outages!\n\n  \nSolar system specs:\n\n13x 615W Canadian bifacial panels\n\n1x 6kW Deye hybrid inverter\n\n1x 16kWh LVTopsun G4 battery\n\nTotal investment was 300K last November (Iloilo).",
+      "score": 222,
+      "num_comments": 67,
+      "helpfulness": 356,
+      "created_utc": 1781574647,
+      "category_scores": {
+        "01-start-here": 12,
+        "02-hardware-pickers": 18,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 10,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1pw2dz5",
+      "title": "Year-end 2025 setup. Feeling grateful.",
+      "selftext": "We’re a young solar company, still building our name, but this photo means a lot to us. Every panels here represents trust from our client and long days of honest work.\n\nThis is a 16kW solar energy system installed with 27 units of 620W Canadian Solar panels paired with a 32kWh battery. Built not just for savings, but for reliability, resilience, and real energy independence.\n\nPhotos like this remind us that every project is more than numbers and equipment. It is planning done right, hands-on work on the roof, and responsibility carried long after installation day.\n\nWe are still a growing solar company, but we take pride in doing things properly. Correct system sizing. Quality components. Clean workmanship. Honest expectations. Real after-sales support.\n\nThank you to our client for the trust, and to our team for showing up and doing the work even when it is hot, tiring, and demanding.\n\nThis is how we build. One system at a time.\n\nTo God be the Glory.",
+      "score": 319,
+      "num_comments": 16,
+      "helpfulness": 351,
+      "created_utc": 1766749295,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 10,
+        "03-costs-and-installers": 10,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 6
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1q9w3zs",
+      "title": "High electric bill (₱25k–₱30k/month)",
+      "selftext": "We recently installed a setup with:\n\t•\t16kW Deye Hybrid Inverter\n\t•\t27 pcs 620W Canadian Solar Panels\n\t•\t32kWh Battery Storage\n\nThis configuration is designed for homes with heavy loads and can significantly reduce monthly electric bills in the ₱25k–₱30k range, while also providing backup power during outages.\n\nIf you’re dealing with similar billing and want to know:\n\t•\twhether this system makes sense for your load\n\t•\thow sizing is computed\n\t•\tor what kind of reduction is realistic\n\nFeel free to comment or send a message.",
+      "score": 162,
+      "num_comments": 85,
+      "helpfulness": 332,
+      "created_utc": 1768127266,
+      "category_scores": {
+        "01-start-here": 11,
+        "02-hardware-pickers": 18,
+        "03-costs-and-installers": 12,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xh1s7b",
+      "title": "Glad nakapag install ng solar.",
+      "selftext": "Sharing po:\n\nBill was 12-13k before solar (averaging 800kwh/month or 25kwh/day).\n\n10kw system: 11kw inverter, 16pcs 630@ panels (10.08kwp total), 1pc 51.2V 560ah battery\n\nFrom 12-13k monthly, down to 1200 pesos na lang after installation, medyo maraming rainy/cloudy days last month. I am expecting a lower bill sa next cutoff.\n\nAfter installation, tumaas din ang consumption namin to 35-40kwh per day. 3 to 4 ACs during the day and 1 to 2 ACs sa night time. Kaya naman na ng setup ko yung consumption ko.\n\nI spent less than 360-380k for the setup, all DIY. Nag-hire lang ako ng labor para iakyat ang panels sa roof, at ng electrician to connect yung live wire sa system that I prepared (takot kasi ako sa live na kuryente :)\n\nI imported the equipment from China. Yung mga breakers, wires, etc. locally ko lang binili\n\nhttps://i.redd.it/b5r29jlo62yh1.png\n\n\\* The system was installed on June 12th.  The battery was later added on July 20th",
+      "score": 207,
+      "num_comments": 62,
+      "helpfulness": 331,
+      "created_utc": 1793128388,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vouc4p",
+      "title": "Solar Panels installed in the National Shrine of the Sacred Heart - Makati City by BIPV Philippines",
+      "selftext": "",
+      "score": 286,
+      "num_comments": 17,
+      "helpfulness": 320,
+      "created_utc": 1786771910,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 4,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1y4d5oq",
+      "title": "Letter from Meralco",
+      "selftext": "Brief History: Had a grid-tie setup with net metering since 2021. System is 6kw Solax system. \n\nIn 2026, bill reached 25k per month, so decided to have another solar setup -  Deye 16kw system with 32 Longi panel, and 4 Pylontech battery. Export turn off. The max battery charge I saw with 4 battery is 88% only. Total system cost 1.218M in case someone is curious. \n\nBill went to negative last Oct. -2,900+ online, but did not receive a physical bill. After some weeks, bill arrived with attached letter. Contacted the guy on the letter, and he says this is for information only as seen in viber\n\nNovember bill came on time. Should have been 1,200+, but due to previous credit, went to zero. \n\nNow, do I have to worry about my net metering? Obviously, I cannot deny that a new system has been installed",
+      "score": 170,
+      "num_comments": 73,
+      "helpfulness": 316,
+      "created_utc": 1795526536,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 20,
+        "03-costs-and-installers": 8,
+        "04-net-metering-and-permits": 12,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": [
+        {
+          "id": "19t5d2r9xoerl",
+          "score": 4,
+          "body": "True class has nothing to do with a bank balance. You're confusing purchasing power with character.",
+          "created_utc": 1795575011
+        },
+        {
+          "id": "19t5ip2ehpcqt",
+          "score": 2,
+          "body": "Makikita mo sya dun sa additional bill information sa pinakadulo. Dun nakalagay yung sinasabi nila na kung di mo uupgrade, lalabas lang sa bill ni OP na zero. Para properly credited yung generation niya, ipaupgrade niya sa meralco para alam ng system nila na more than dun sa recorded limit nila yung mas naggegenerate pa. \n\nPersonally kung si OP sees the benefits ng net metering, much better to upgrade as suggested. Kasi nakakabit na sa property value niya yung peso value credit (kahit may limits pa with meralco). For now kasi, residential contracts limits users as end users lang. If ever frameworks ni DOE would shift opportunities for end-users to be generating income, everyone would seek these opportunities as potential generating business. Pero why would they diba? Sino na magiging customers nila kung maging supplier rin ang end users. Legally speaking, sakit sa ulo yan, mangengealam BIR dyan lol.",
+          "created_utc": 1795582571
+        },
+        {
+          "id": "19t7ssujpipc0",
+          "score": 1,
+          "body": "What a dumbass...",
+          "created_utc": 1795693019
+        },
+        {
+          "id": "19t7bunkis43o",
+          "score": 1,
+          "body": "You went from 6kw system to 16kw, and they detected it kasi sobra na computed export based on your net metering contract. Just amend the contract for legal purposes.",
+          "created_utc": 1795670218
+        },
+        {
+          "id": "19t73kvfleif6",
+          "score": 1,
+          "body": "This is correct.",
+          "created_utc": 1795659091
+        }
+      ]
+    },
+    {
+      "id": "1qgrkif",
+      "title": "Solar power solutions for condo living",
+      "selftext": "Anyone here who offers solar power solutions for those living in a condo setting?\n\nWe have two huge balconies. Yung isa 7m ang haba. Yung isa naman 5m ang haba.\n\nI was thinking of something like in the photo, but instead it’s just at the level of the railint (since not allowed yung height ng panel is above the railing).",
+      "score": 177,
+      "num_comments": 60,
+      "helpfulness": 297,
+      "created_utc": 1768789018,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 2,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1sv25hh",
+      "title": "8kW with 20kWh battery commissioned on Nueva Ecija",
+      "selftext": "",
+      "score": 234,
+      "num_comments": 28,
+      "helpfulness": 290,
+      "created_utc": 1777091326,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 6,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1y1v417",
+      "title": "Thank you guys!",
+      "selftext": "Finally got our solar system up and running this month! Super happy with the results so far.\n\nShoutout to this community—ang dami kong concerns at tanong nung nagpaplano pa lang kami, pero halos lahat nasagot na just by reading the comments on other people's posts here.\n\nGlad to finally be part of the community! 🍻⚡\n\nP.S. Di ko pa po nalilinis yung panels, baka by end of this month HAHAHAHA.",
+      "score": 206,
+      "num_comments": 37,
+      "helpfulness": 280,
+      "created_utc": 1795261277,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 2,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xq04p5",
+      "title": "4 months of going Solar, last cycle's billing.",
+      "selftext": "What do you think about this performance last cycle (some rainy days)\n\n**Specs:**\n\n* 9pcs 620w Solar Panels (10 dapat, kaso hindi talaga kasya sa roof kahit anong puzzle position gawin haha)\n* 6kw SRNE Hybrid Inverter\n* 16kwh (314ah) 51.2v SRNE Battery\n\nKulang pa sa appliances haha, kasi wala pa ulit budget. Soon maglagay na din ako centralized AC sa salas, para sulit na sulit.\n\nAlso, dahil siguro may newborn kami and even sa gabi we have to use the kettle, bottle steamer and clothes steamer, so nag spike sya pag-run nung mga appliances and nakuha ng konti sa Grid habang nag-adjust ang batt to load. (Gonna add a thermos soon, para hindi lagi gumamit ng kettle)\n\nAnd I think last cycle there were rainy days na mahina talaga ang araw, kaya nag-charge ako from Grid to make sure na incase mag black out meron charge ang batt at makasurvive until next day, kasi nga may newborn kami.\n\nMostly ng appliances na gamit namin:\n\n* 1.5hp Inverter AC (24/7)\n* 0.5hp Non Inverter Window Type (Peak afteroon sun at night time)\n* Normal ref, I think not inverter pa ito.\n* Networking gears (routers, modems)\n* Desktop PC (sometimes 24/7 pag nag fa-farm/grind ng games haha)\n* TV, Kettle, Bottle Steamer, Clothes steamer, Rice Cooker\n\nAnd so far, maganda talaga pag naka-solar ka. Kasi hindi ka na mag-isip kung magkano magiging bill mo after ng cycle, kasi kahit iwanan mo bukas mga appliances, as long as malakas ang sinag ng araw at mataas charge ng batt, kaya nya ihandle ito withing 24 hours.\n\nYou just have to be mindful din sa mga wattage ng appliances, ito number 1 talaga.\n\nFuture upgrades in the household pag nakaluwag-luwag haha.\n\n* 2/2.5hp Inverter AC Centralized (Para morning to afternoon pede din mamahinga mga kids sa salas, and if may guests, lalo tag-init na ngayon)\n* E-bike na may bubong (Pang service hatid-sundo ng mga bata)\n* Maybe another AC sa office room para mapaltan ung obsolete 0.5 hp na non inverter, kasi iba talaga hagad nya compared sa inverter AC, lalo na pag may natutulog sa office magdamag. Kasi nagspike talaga pag run ng compressor.\n\nShare lang and baka may recommendations kayo or anything. Thank you!",
+      "score": 191,
+      "num_comments": 28,
+      "helpfulness": 247,
+      "created_utc": 1794035045,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 13,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1to57xh",
+      "title": "Second billing",
+      "selftext": "Everyday may nako-consume pa na 5-6 kw kapag naubos na ang battery. Still, ang layo na sa previous bills na pinakamababa is 12k/month. One more battery para (hopefully) covered na whole night.\n\nNag zero bill sya kasi yung credit from bill deposit was applied by Meralco, supposedly 2k+ ang bill amount. Ang saya makakawala sa nakakalokang mahal na kuryente.",
+      "score": 120,
+      "num_comments": 48,
+      "helpfulness": 216,
+      "created_utc": 1779797883,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 2,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vzn6b9",
+      "title": "Halos di nagbago meralco reading namin. Patulong.",
+      "selftext": "Can anyone please help us out?\n\nWe just got our Meralco bill today and noticed na halos same lang bill namin from last month.\n\nWe got our solar system installed last July 22.\n\nHalos hindi magkatugma yung nakikita kong data from the app sa nakita kong bill namin sa Meralco.\n\nSa data ng Deye inverter namin, dapat nasa 203.2 kWh lang na-consume namin. Pero according sa bill, we consumed 813 kWh daw.\n\nI added the picture of our Meralco Meter na kinuha ko just now. Sayang di ko nakunan picture ng metro namin last month. I should have done so.",
+      "score": 107,
+      "num_comments": 48,
+      "helpfulness": 203,
+      "created_utc": 1787815946,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 5,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1uxva8n",
+      "title": "Solar experience",
+      "selftext": "I'm super happy with my solar and my installer, now I'm yielding good results kahit during nung may bagyo last week ok parin harvest. Installer always checks on us, explain things. Also they provide free cleaning every 6 months for 2 years.\n\nSetup:\n\n10kw deye inverter \n\n10.15kw solar panels (TW bifacial)\n\n16kw battery dyness\n\nseparate ac/dc\n\nHindi tinipid sa wires and other components.\n\nYung battery namin, akala ko hindi kakayanin aircons. We have 3 aircons running at night, kaya mag run til 5am. I guess helpful din na energy savings ang nabili namin appliances.",
+      "score": 44,
+      "num_comments": 73,
+      "helpfulness": 190,
+      "created_utc": 1784185030,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 18,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1w4zg5e",
+      "title": "Recently Installed Solar system",
+      "selftext": "Solar panels\t6 × Jinko 725 W N-type\n\nTotal PV capacity\t4.35 kWp\n\nHybrid inverter: Solis S6-EH1P6K-L-PLUS, 6 kW\n\nBattery\tPylontech Fidus Plus, 16 kWh\n\nAll for 270k pesos including the labor and other materials. \n\nAng nag install ay mga engineers ng isang electric company here in Misamis Oriental. New palang sila sa trade pero so far so good naman. \n\nAno kaya need e improve? Share your thoughts naman mga ka solar hehehe",
+      "score": 146,
+      "num_comments": 19,
+      "helpfulness": 184,
+      "created_utc": 1788321442,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 23,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1y2iiql",
+      "title": "Bought a batt for almost 180k (51.2v x 600ah)",
+      "selftext": "6na tao bukihat di pa din kaya basta ipasok",
+      "score": 86,
+      "num_comments": 48,
+      "helpfulness": 182,
+      "created_utc": 1795328984,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 6,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tss9tx",
+      "title": "Just wrapped up this clean 12kW installation! 22x 630W panels + 648Ah battery storage",
+      "selftext": "Just wanted to share our latest project completion over at [**Kent Solar Solutions**](https://kentsolarsolutions.com/)** **(https://kentsolarsolutions.com/). The client wanted a robust system with serious backup capability, and I think we delivered a beauty.\n\nHere are the quick specs on the build:  \n **Inverter/System Size:** 12kW  \n **Solar Array:** 22x 630W panels (Totaling \\~13.86kWp DC)  \n **Storage:** 648Ah battery capacity\n\nThe roof layout gave us a great angle, and the cable management on the inverter side turned out incredibly clean.\n\nOn top of the solar and storage setup, we also got to future-proof this property by installing an EV charging station. We’ve actually just officially rolled out [**EV charger installation services**](https://kentsolarsolutions.com/ev-charger-installation) (https://kentsolarsolutions.com/ev-charger-installation)as part of our standard offerings, so it was awesome to tie it all together into one clean energy ecosystem for them.\n\nHappy to answer any questions about the component choices, the EV integration, or the installation process. Let me know what you guys think!",
+      "score": 130,
+      "num_comments": 19,
+      "helpfulness": 168,
+      "created_utc": 1780225418,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 18,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 9
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1svvf6r",
+      "title": "6 days after the solar setup was installed and already racking up savings. Best investment so far. 😀",
+      "selftext": "My Setup:  \n6kW Hybrid Inverter  \n16.1kWh Battery (51.2V)  \n9 pcs 620W Panels (5.58kWp total)",
+      "score": 86,
+      "num_comments": 39,
+      "helpfulness": 164,
+      "created_utc": 1777171375,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 6,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1shiu1d",
+      "title": "10kw Sungrow",
+      "selftext": "Is my 10kw system underperforming? 17 615w trina panels and we also have a 15kw lvtopsun battery",
+      "score": 38,
+      "num_comments": 62,
+      "helpfulness": 162,
+      "created_utc": 1775817401,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 15,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1x8xcu5",
+      "title": "Question may mga mag bababa ba ng panel for this one",
+      "selftext": "hopefully di maman malakas sana. Lord please.\n\npero question may mga nag plan ba mag baba ng panel niyo?\n\nsorry noob question at kakainstall lang this week.\n\nsa bahay hahaha",
+      "score": 110,
+      "num_comments": 25,
+      "helpfulness": 160,
+      "created_utc": 1792309635,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 6,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1se34lx",
+      "title": "huge problem with shower heater just installed a 6kw hybrid inverter and a 16kw battery.",
+      "selftext": "di pala kakayanin na may shower heater di sakin nabanggit na magkaproblema sa inverter. can any electrical engineer help with our setup laki na ng ginastos namin.",
+      "score": 8,
+      "num_comments": 73,
+      "helpfulness": 154,
+      "created_utc": 1775491535,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 15,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 9
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tsisuv",
+      "title": "THANK YOU SOLARPH!",
+      "selftext": "🚚 Thank You Reddit Client!\n\nAnother major solar project is underway as we transport materials for our 12KW & 16KW Hybrid Solar System Installations to our valued client.\n\nFrom high-quality solar panels to reliable hybrid inverter systems, ArobaTricks ensures that every project starts with the right equipment and professional handling from delivery to installation.\n\n✅ Clean & Renewable Energy\n\n✅ Reliable Hybrid Solar Solutions\n\n✅ Professional Installation Team\n\n✅ Residential • Commercial • Industrial\n\n📍 Agoo, La Union 2504\n\n📞 +63 9913308279\n\nMessage us for inquiries and scheduling of ocular site visit!",
+      "score": 133,
+      "num_comments": 7,
+      "helpfulness": 147,
+      "created_utc": 1780194869,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 5,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1wt290r",
+      "title": "SOLAR PACKAGES",
+      "selftext": "☀️⚡ **POWER YOUR HOME. POWER YOUR FUTURE.**\n\nReady to make the switch to solar? 🔋🏠\n\nChoose the solar package that matches your home’s energy needs — from reliable everyday power to a more powerful setup for bigger households and higher energy consumption.\n\n🔋 **Hybrid Inverter**  \n☀️ **620W Double Glass Solar Panels**  \n🔋 **High-Capacity Lithium Battery**  \n⚡ **Reliable & Efficient Solar Power**\n\n📌 **Please note: Installation fee is NOT included in the package price.**\n\nEnjoy cleaner energy, greater energy independence, and the potential to reduce your reliance on the grid. 🌱\n\n📩 **Message us today to find the right package for your home!**\n\n☀️ **Go solar. Store power. Take control.** ⚡",
+      "score": 31,
+      "num_comments": 55,
+      "helpfulness": 141,
+      "created_utc": 1790661784,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1luowly",
+      "title": "Installed a Total of 26kW Solar Hybrid System yesterday in Batangas!",
+      "selftext": "Done installing 3 x 6kW Deye Hybrid Inverters and 8kW Deye Hybrid Inverter, with a total of 46 pcs 615W Canadian Bifacial Solar Panels and 76kWh LiFePO4 batteries.\nSystem is now fully commisioned in Batangas!\n\nFeel free to ask if you’re curious about the setup or want to go solar too!\nVisit: sunphilsolar.com or send me a message here. Ty and God Bless you all.",
+      "score": 61,
+      "num_comments": 38,
+      "helpfulness": 137,
+      "created_utc": 1751982179,
+      "category_scores": {
+        "01-start-here": 9,
+        "02-hardware-pickers": 18,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1wkbqwq",
+      "title": "18kW Hybrid with 32kWh Battery Storage and 26pcs 620w Jinko Solar Panel Successfully installed in Nueva Ecija.",
+      "selftext": "",
+      "score": 89,
+      "num_comments": 22,
+      "helpfulness": 133,
+      "created_utc": 1789790516,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 20,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1uankcv",
+      "title": "It’s 12NN and our battery (48V) is fully charged. How do you maximize your production?",
+      "selftext": "I just had it installed month ago, and dont have ideas yet how to maximize the sun kasi tapos na din ako maglaba, fully dried out na 😆\n\n \\*we are not yet net metered kasi wala pa akong time asikasuhin, but hoping to complete before the year ends.",
+      "score": 56,
+      "num_comments": 38,
+      "helpfulness": 132,
+      "created_utc": 1781931278,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 6,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1w8sjw6",
+      "title": "Sharing our 12kw Deye set-up",
+      "selftext": "",
+      "score": 78,
+      "num_comments": 24,
+      "helpfulness": 126,
+      "created_utc": 1788690492,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 10,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1lynir1",
+      "title": "6kW Deye Hybrid Inverter Commissioned at Taytay, Rizal",
+      "selftext": "We just commissioned a 6kW Deye Hybrid installation today, July 13, for a homeowner in Taytay, Rizal who’s ready to cut down on their electricity bills and enjoy backup power during brownouts and nighttime.\n\nSystem Specs:\n• 6kW Deye Hybrid Inverter\n• 13 pcs 615W Canadian Bifacial Solar Panels (total 7.995kW)\n• 51.2V 314Ah LiFePO4 Battery (16kWh usable storage)\n\nWhat’s special about this hybrid setup?\n- It works with or without Meralco – meaning the owner gets backup power even when the grid is down.\n- The bifacial panels boost energy production by capturing light from both sides.\n- The battery ensures they can store excess energy for night use or outages.\n\nIt's a smart investment, especially with rising electricity rates.\nVisit us: https://sunphilsolar.com/solarprojects/taytay-rizal-6kw",
+      "score": 56,
+      "num_comments": 34,
+      "helpfulness": 124,
+      "created_utc": 1752394152,
+      "category_scores": {
+        "01-start-here": 11,
+        "02-hardware-pickers": 34,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1x9vmqr",
+      "title": "Saved 70k-100k from labor by Doing It Myself the 6KW Deye hybrid setup",
+      "selftext": "Inverter + Materials/Tools : php 45k + 60k  \nWith 5 Panels : Add 32.5k  \nWith Batt 314ah : add 120k\n\n105+32.5+120=257.5k",
+      "score": 79,
+      "num_comments": 22,
+      "helpfulness": 123,
+      "created_utc": 1792413110,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 18,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1rjifv4",
+      "title": "Unang Summer ng aking Solar Setup!",
+      "selftext": "Palubog na si haring araw at patapos na ang good sun (3pm)! First time ko umabot sa ganitong daily harvest.\n\n8kw system + 314ah Battery;\n\nCurrent appliance running:\n\n3 Aircon (1x 1hp, 2x 1.5hp)\n\n1 Industrial Ice Maker\n\nLaptops, Chargers, CCTVs and small kitchen appliances\n\nSALAMAT LORD SA BIYAYA NG GREEN ENERGY! 💯",
+      "score": 74,
+      "num_comments": 20,
+      "helpfulness": 114,
+      "created_utc": 1772520832,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v1opcr",
+      "title": "Solar installation - labor only",
+      "selftext": "Hi, \n\nIf you are a looking for a reliable solar installer for labor services only which is you already have materials and looking for team to install it, they can offer complete team and installation package from panel installation, inverter and battery testing and commission, maybe you can consider this company   \nTOP UP SOLAR AND GENERAL MERCHANDISE  \n\\-Tesda nc2 certified installers  \n\\- with REE and PEE supervised  \n\\- legit and offer workmanship warranties",
+      "score": 59,
+      "num_comments": 26,
+      "helpfulness": 111,
+      "created_utc": 1784561232,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1u8wyxj",
+      "title": "Why consider a battery?",
+      "selftext": "Think of it this way.\n\nIf your net metering, your substituting meralco as your battery.\n\nBut you can directly buy a battery at a 90% efficiency (you keep what you generate)\n\nWhile net metering is at 40% efficiency (because they buy it from you half the price, and some taxes on top of that, and the net metering process payment on top of that)\n\nBased on efficiency alone, battery wins by a landslide. No joke",
+      "score": 28,
+      "num_comments": 41,
+      "helpfulness": 110,
+      "created_utc": 1781758574,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 9,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    }
+  ]
+}

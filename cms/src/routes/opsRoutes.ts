@@ -1,0 +1,390 @@
+import {Router} from 'express';
+import {z} from 'zod';
+import type {DbClient} from '../db/database.js';
+import {
+  requireAuth,
+  requireRoles,
+  type AuthedRequest,
+} from '../middleware/security.js';
+import type {StorageService} from '../services/storage.js';
+
+const permissionUpdateSchema = z.object({
+  role: z.enum(['admin', 'moderator', 'contributor']),
+  content_type_id: z.number().int().positive(),
+  can_create: z.boolean(),
+  can_read: z.boolean(),
+  can_update: z.boolean(),
+  can_delete: z.boolean(),
+  can_publish: z.boolean(),
+  can_moderate: z.boolean(),
+});
+
+const commentCreateSchema = z.object({
+  post_id: z.number().int().positive().optional(),
+  post_slug: z.string().trim().min(1).optional(),
+  author_name: z.string().trim().min(1).max(80),
+  author_email: z.string().trim().email().optional().or(z.literal('')),
+  body: z.string().trim().min(2).max(2000),
+});
+
+const trackSchema = z.object({
+  post_id: z.number().int().positive().optional(),
+  path: z.string().trim().min(1).max(250),
+  event_type: z.enum(['page_view', 'search', 'comment']).default('page_view'),
+  query: z.string().max(120).default(''),
+  referrer: z.string().max(250).default(''),
+});
+
+export function createOpsRoutes(
+  db: DbClient,
+  storage: StorageService,
+): Router {
+  const router = Router();
+
+  // --- Granular Permissions Matrix ---
+  router.get('/permissions', requireAuth, (_req, res) => {
+    const permissions = db
+      .prepare(
+        `
+        SELECT p.*, ct.name as content_type_name, ct.slug as content_type_slug
+        FROM permissions p
+        JOIN content_types ct ON ct.id = p.content_type_id
+        ORDER BY ct.id ASC, CASE p.role WHEN 'admin' THEN 1 WHEN 'moderator' THEN 2 ELSE 3 END
+      `,
+      )
+      .all();
+    res.json({permissions});
+  });
+
+  router.put(
+    '/permissions',
+    requireRoles('admin'),
+    (req, res) => {
+      const parsed = permissionUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({error: 'Invalid permission payload.'});
+        return;
+      }
+      const d = parsed.data;
+      if (d.role === 'admin') {
+        res.status(400).json({error: 'Admin role always retains full permissions.'});
+        return;
+      }
+      db.prepare(
+        `
+        INSERT INTO permissions
+          (role, content_type_id, can_create, can_read, can_update, can_delete, can_publish, can_moderate)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(role, content_type_id) DO UPDATE SET
+          can_create = excluded.can_create,
+          can_read = excluded.can_read,
+          can_update = excluded.can_update,
+          can_delete = excluded.can_delete,
+          can_publish = excluded.can_publish,
+          can_moderate = excluded.can_moderate
+      `,
+      ).run(
+        d.role,
+        d.content_type_id,
+        d.can_create ? 1 : 0,
+        d.can_read ? 1 : 0,
+        d.can_update ? 1 : 0,
+        d.can_delete ? 1 : 0,
+        d.can_publish ? 1 : 0,
+        d.can_moderate ? 1 : 0,
+      );
+      res.json({ok: true});
+    },
+  );
+
+  // --- Comments (Per-post optional enable/disable) ---
+  router.get('/comments', (req: AuthedRequest, res) => {
+    const postIdParam = req.query.post_id ? Number(req.query.post_id) : null;
+    const postSlug =
+      typeof req.query.post_slug === 'string' ? req.query.post_slug.trim() : '';
+
+    let resolvedPostId = postIdParam;
+    let commentsEnabled = true;
+
+    if (postSlug && !resolvedPostId) {
+      const post = db
+        .prepare('SELECT id, comments_enabled FROM posts WHERE slug = ?')
+        .get(postSlug) as {id: number; comments_enabled: number} | undefined;
+      if (!post) {
+        res.json({comments: [], comments_enabled: false});
+        return;
+      }
+      resolvedPostId = post.id;
+      commentsEnabled = Boolean(post.comments_enabled);
+    } else if (resolvedPostId) {
+      const post = db
+        .prepare('SELECT id, comments_enabled FROM posts WHERE id = ?')
+        .get(resolvedPostId) as {id: number; comments_enabled: number} | undefined;
+      if (post) {
+        commentsEnabled = Boolean(post.comments_enabled);
+      }
+    }
+
+    const isModerator =
+      req.user && (req.user.role === 'admin' || req.user.role === 'moderator');
+
+    if (resolvedPostId) {
+      const sql = isModerator
+        ? `
+          SELECT c.*, p.title as post_title, p.slug as post_slug
+          FROM comments c
+          JOIN posts p ON p.id = c.post_id
+          WHERE c.post_id = ?
+          ORDER BY c.created_at DESC
+        `
+        : `
+          SELECT c.id, c.post_id, c.author_name, c.body, c.status, c.created_at
+          FROM comments c
+          WHERE c.post_id = ? AND c.status = 'approved'
+          ORDER BY c.created_at DESC
+        `;
+      const comments = db.prepare(sql).all(resolvedPostId);
+      res.json({comments, comments_enabled: commentsEnabled});
+      return;
+    }
+
+    if (!isModerator) {
+      res.status(400).json({error: 'Specify post_id or post_slug.'});
+      return;
+    }
+
+    const allComments = db
+      .prepare(
+        `
+        SELECT c.*, p.title as post_title, p.slug as post_slug, p.comments_enabled
+        FROM comments c
+        JOIN posts p ON p.id = c.post_id
+        ORDER BY c.created_at DESC
+        LIMIT 200
+      `,
+      )
+      .all();
+    res.json({comments: allComments});
+  });
+
+  router.post('/comments', (req: AuthedRequest, res) => {
+    const parsed = commentCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({error: parsed.error.issues[0]?.message || 'Invalid comment.'});
+      return;
+    }
+    const d = parsed.data;
+    const post = d.post_id
+      ? (db
+          .prepare('SELECT id, comments_enabled, status FROM posts WHERE id = ?')
+          .get(d.post_id) as {id: number; comments_enabled: number; status: string} | undefined)
+      : d.post_slug
+        ? (db
+            .prepare('SELECT id, comments_enabled, status FROM posts WHERE slug = ?')
+            .get(d.post_slug) as {id: number; comments_enabled: number; status: string} | undefined)
+        : undefined;
+
+    if (!post) {
+      res.status(404).json({error: 'Post not found.'});
+      return;
+    }
+    if (!post.comments_enabled) {
+      res.status(403).json({error: 'Comments are disabled for this post.'});
+      return;
+    }
+
+    const info = db
+      .prepare(
+        `
+        INSERT INTO comments (post_id, user_id, author_name, author_email, body, status)
+        VALUES (?, ?, ?, ?, ?, 'approved')
+      `,
+      )
+      .run(
+        post.id,
+        req.user?.id ?? null,
+        req.user?.username || d.author_name,
+        req.user?.email || d.author_email || '',
+        d.body,
+      );
+
+    db.prepare(
+      "INSERT INTO analytics_events (post_id, path, event_type) VALUES (?, ?, 'comment')",
+    ).run(post.id, `/posts/${post.id}`);
+
+    const created = db
+      .prepare('SELECT * FROM comments WHERE id = ?')
+      .get(Number(info.lastInsertRowid));
+    res.status(201).json({comment: created});
+  });
+
+  router.patch(
+    '/comments/:id',
+    requireRoles('admin', 'moderator'),
+    (req, res) => {
+      const id = Number(req.params.id);
+      const status = req.body?.status;
+      if (!['approved', 'pending', 'spam'].includes(status)) {
+        res.status(400).json({error: 'Invalid comment status.'});
+        return;
+      }
+      const result = db
+        .prepare('UPDATE comments SET status = ? WHERE id = ?')
+        .run(status, id);
+      if (result.changes === 0) {
+        res.status(404).json({error: 'Comment not found.'});
+        return;
+      }
+      res.json({comment: db.prepare('SELECT * FROM comments WHERE id = ?').get(id)});
+    },
+  );
+
+  router.delete(
+    '/comments/:id',
+    requireRoles('admin', 'moderator'),
+    (req, res) => {
+      const id = Number(req.params.id);
+      const result = db.prepare('DELETE FROM comments WHERE id = ?').run(id);
+      if (result.changes === 0) {
+        res.status(404).json({error: 'Comment not found.'});
+        return;
+      }
+      res.json({ok: true});
+    },
+  );
+
+  // --- Analytics ---
+  router.post('/analytics/track', (req, res) => {
+    const parsed = trackSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({error: 'Invalid analytics payload.'});
+      return;
+    }
+    const d = parsed.data;
+    db.prepare(
+      `
+      INSERT INTO analytics_events (post_id, path, event_type, query, referrer)
+      VALUES (?, ?, ?, ?, ?)
+    `,
+    ).run(d.post_id ?? null, d.path, d.event_type, d.query, d.referrer);
+    res.status(202).json({ok: true});
+  });
+
+  router.get('/analytics/summary', requireAuth, (_req, res) => {
+    const totals = {
+      posts: (db.prepare('SELECT COUNT(*) as c FROM posts').get() as {c: number}).c,
+      published: (
+        db.prepare("SELECT COUNT(*) as c FROM posts WHERE status = 'published'").get() as {c: number}
+      ).c,
+      pendingApprovals: (
+        db
+          .prepare("SELECT COUNT(*) as c FROM posts WHERE status = 'pending_approval'")
+          .get() as {c: number}
+      ).c,
+      scheduled: (
+        db.prepare("SELECT COUNT(*) as c FROM schedules WHERE status = 'active'").get() as {c: number}
+      ).c,
+      media: (db.prepare('SELECT COUNT(*) as c FROM media').get() as {c: number}).c,
+      comments: (db.prepare('SELECT COUNT(*) as c FROM comments').get() as {c: number}).c,
+      pageViews: (
+        db
+          .prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_type = 'page_view'")
+          .get() as {c: number}
+      ).c,
+      searches: (
+        db
+          .prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_type = 'search'")
+          .get() as {c: number}
+      ).c,
+      users: (db.prepare('SELECT COUNT(*) as c FROM users').get() as {c: number}).c,
+    };
+
+    const dailyViews = db
+      .prepare(
+        `
+        SELECT substr(created_at, 1, 10) as day, COUNT(*) as count
+        FROM analytics_events
+        WHERE event_type = 'page_view'
+        GROUP BY day
+        ORDER BY day DESC
+        LIMIT 14
+      `,
+      )
+      .all();
+
+    const topPaths = db
+      .prepare(
+        `
+        SELECT path, COUNT(*) as views
+        FROM analytics_events
+        WHERE event_type = 'page_view'
+        GROUP BY path
+        ORDER BY views DESC
+        LIMIT 10
+      `,
+      )
+      .all();
+
+    const topSearches = db
+      .prepare(
+        `
+        SELECT query, COUNT(*) as count
+        FROM analytics_events
+        WHERE event_type = 'search' AND query != ''
+        GROUP BY query
+        ORDER BY count DESC
+        LIMIT 10
+      `,
+      )
+      .all();
+
+    res.json({
+      totals,
+      dailyViews: [...dailyViews].reverse(),
+      topPaths,
+      topSearches,
+    });
+  });
+
+  // --- Configurable CMS Settings ---
+  router.get('/settings', requireAuth, (_req, res) => {
+    const rows = db.prepare('SELECT key, value_json FROM cms_settings').all() as {
+      key: string;
+      value_json: string;
+    }[];
+    const settings: Record<string, unknown> = {};
+    for (const r of rows) {
+      try {
+        settings[r.key] = JSON.parse(r.value_json);
+      } catch {
+        settings[r.key] = r.value_json;
+      }
+    }
+    res.json({
+      settings,
+      storage: storage.getProviderSummary(),
+    });
+  });
+
+  router.put('/settings', requireRoles('admin'), (req, res) => {
+    const body = req.body as Record<string, unknown>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({error: 'Invalid settings object.'});
+      return;
+    }
+    const upsert = db.prepare(`
+      INSERT INTO cms_settings (key, value_json, updated_at)
+      VALUES (?, ?, datetime('now'))
+      ON CONFLICT(key) DO UPDATE SET
+        value_json = excluded.value_json,
+        updated_at = datetime('now')
+    `);
+    for (const [key, value] of Object.entries(body)) {
+      if (!/^[a-z0-9_-]{1,40}$/i.test(key)) continue;
+      upsert.run(key, JSON.stringify(value));
+    }
+    res.json({ok: true});
+  });
+
+  return router;
+}

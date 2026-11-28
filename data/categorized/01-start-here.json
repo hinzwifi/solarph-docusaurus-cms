@@ -1,0 +1,687 @@
+{
+  "category": "01-start-here",
+  "total_matched": 501,
+  "exported_count": 40,
+  "threads": [
+    {
+      "id": "1tsrlvo",
+      "title": "Satisfied client! Switch to Solar!",
+      "selftext": "When we first assessed this client, their average monthly electricity bill was around ₱20,000. Today, their energy consumption is equivalent to nearly ₱30,000 per month, with almost ZERO GRID usage!\n\nMessage us today for inquiries! \n\nEnergia Solarie\n\n📞:  0961 029 8798/ 0945 316 3867\n\n📧: energiasolarie@yahoo.com",
+      "score": 824,
+      "num_comments": 78,
+      "helpfulness": 980,
+      "created_utc": 1780223313,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tl7mwj",
+      "title": "1 month of Hybrid Solar set up",
+      "selftext": "Our system has 8kW hybrid inverter, max 610 solar panels and 16kWh battery. Had it installed last April 16. There are a few times where we used our 3TR AC and everyday we use 2.5hp AC. We still try to stick sa usual usage namin ng appliances.\n\nNo net metering.",
+      "score": 389,
+      "num_comments": 83,
+      "helpfulness": 555,
+      "created_utc": 1779514895,
+      "category_scores": {
+        "01-start-here": 11,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vghaus",
+      "title": "Meralco flagging solar households",
+      "selftext": "Binibisita ba talaga ng meralco ang mga households na may sudden big drop sa mga electricity bills nila? Nagse send b talaga sila ng tao nila dun sa bahay na yun to investigate?\n\nMay naka experience na ba dito na after makaltasan ng malaki ang monthly bill eh me bigla bigla nlng dumadating na mga taga meralco para magtanong tanong?",
+      "score": 242,
+      "num_comments": 83,
+      "helpfulness": 408,
+      "created_utc": 1785958030,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1sy3pbt",
+      "title": "Almost zero bill",
+      "selftext": "Share ko lang.\n\nNagpa install kami ng family ko ng solar on Feb.\n\nAfter one month of using the hybrid sytem with 16kwh battery, nagreduce ang electricity bill from 11k to 2.2k. \n\nAnd then napagadesisyunan na magpakabit pa ng another battery para covered na lahat ng usage namin mapa umaga or gabi, in short off grid setup na kami. \n\nBefore dumating yung bill for this month, ang dami kong nakikita at nababasang complaints about sa nagtaas na meralco bill. Nung dumating ang bill for April, naging 181 pesos nalang (although expected naman kase minomonitor ko rin ang metro). Meron pa kaming na consume na 1kwh this month due to a technical problem but na resolve naman agad.\n\nI feel so happy na lumiit na ang bill namin and that we only need to pay 181. \n\nFrom 11k - 2.2k - 181.",
+      "score": 262,
+      "num_comments": 70,
+      "helpfulness": 402,
+      "created_utc": 1777388003,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tk65qb",
+      "title": "HOW SOLAR REALLY WORKS PART 1",
+      "selftext": "Hi, Electrical engineer here working in solar. To give you a brief explanation on how solar really works, let’s talk about the basics.\n\nSolar power starts with photovoltaic panels that convert sunlight into direct current electricity. This DC power then goes to an inverter, which converts it into alternating current that your home or facility can actually use.\n\nFrom there, the power either supplies your loads directly, charges a battery storage system if you have one, or gets exported to the grid in a grid tied setup. An Energy Management System can help decide where the power should go depending on demand, battery state of charge, and grid conditions.\n\n**1. What are the different types of solar setup**\n\nA **grid tied system** is connected to the utility grid. It does not require batteries in most cases. Solar power is used first for the loads, and any excess is exported to the grid. If solar is not enough, the system pulls power from the grid. This is the most common setup for residential and commercial buildings.\n\nhttps://preview.redd.it/3pfmzqeerl2h1.png?width=799&format=png&auto=webp&s=7fd811806684f977704e7dec2731cb8d62852cfa\n\nAn **off-grid** system is completely independent from the utility grid. It always requires batteries because all excess solar energy must be stored for use at night or during low sunlight. These systems are commonly used in remote areas where grid access is not available.\n\nhttps://preview.redd.it/boa3th36rl2h1.png?width=797&format=png&auto=webp&s=4099ca3eb624786537d70dcb48561ca710a1ca38\n\nA **hybrid** system combines both grid connection and battery storage. It can use solar power first, store excess energy in batteries, and still connect to the grid as backup. It offers more flexibility, better energy security, and can be optimized using an Energy Management System.\n\nhttps://preview.redd.it/rcaskmzsrl2h1.png?width=798&format=png&auto=webp&s=5b26270857f238d05a59f855d4522efb521f6f78\n\n**2. What is the difference between kW, kWp, and kWh**\n\n**kW or kilowatt**  \nkW is a unit of power. It tells you how much electricity is being used or produced at a specific moment.  \nExample, a 5 kW load means the equipment is consuming 5 kilowatts right now.\n\n**kWp or kilowatt peak**  \nkWp is the maximum rated power output of a solar system under ideal test conditions. It is basically the nameplate capacity of solar panels.  \nExample, a 10 kWp solar system means the panels can produce up to 10 kilowatts under standard test conditions.\n\n**kWh or kilowatt hour**  \nkWh is a unit of energy. It tells you how much electricity is used or produced over time.  \nExample, if a 1 kW load runs for 1 hour, it consumes 1 kWh of energy.\n\n**Real life analogy**  \n*kW is like how fast a car is going*  \n*kWh is like how far the car travelled*  \n*kWp is like the car’s top speed rating under perfect conditions*\n\nhttps://preview.redd.it/tn6i5h3dnl2h1.jpg?width=1600&format=pjpg&auto=webp&s=5eaa4bf3bfd72932858fc868a8c3fb3d7ebcdac8\n\n**3. Why does my solar system not reach maximum capacity starting with the panel**\n\n**What is the rated panel capacity or kWp**  \nSolar panels are rated under Standard Test Conditions, which assumes perfect sunlight of 1000 watts per square meter, panel temperature of 25 degrees Celsius, and no losses. This is where the “maximum” kWp value comes from.\n\n**STC**\n\nhttps://preview.redd.it/6cdlgtc2pl2h1.png?width=1204&format=png&auto=webp&s=980104510f9ff17436e05c31540b330d6426d9da\n\n**NOTC**\n\nhttps://preview.redd.it/1vv7cibtpl2h1.png?width=1210&format=png&auto=webp&s=f489370fa3af14200e5f1b7f7246a3b1dac25542\n\n  \n**Please note:** \n\nA solar panel does not usually reach its maximum kWp rating because that value is based on Standard Test Conditions, which assume perfect sunlight, ideal temperature, and no losses. In real world operation, output is reduced by higher panel temperature, varying irradiance throughout the day, suboptimal slope or tilt angle, incorrect orientation relative to the sun path, cloud cover that reduces direct sunlight, shading from nearby objects like trees or buildings, and soiling such as dust, dirt, pollution, or bird droppings that block sunlight from reaching the cells.",
+      "score": 215,
+      "num_comments": 56,
+      "helpfulness": 327,
+      "created_utc": 1779418260,
+      "category_scores": {
+        "01-start-here": 16,
+        "02-hardware-pickers": 13,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 8
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v0dgmn",
+      "title": "I made a \"How to Get Started Magpasolar kasi I’m CLUELESS” Guide",
+      "selftext": "Hello po. I made a “How to Get Started Magpasolar kasi I’m CLUELESS” Guide. Sana po makatulong sa mga gustong magpasolar pero di alam kung paano magsimula.\n\nPacomment po kung may mga corrections po or additional info na tingin niyo kailangan i-add, lalo na yung mga experienced users and installers natin dito sa sub, baka po may maisip kayong magandang idagdag or i-rephrase para mas madaling maintindihan.\n\nPacomment rin po sa mga gustong magpa-install baka may mga tanong pa kayo na kelangan maisama dito sa guide.\n\nDisclaimer: Hindi po ako electrical engineer. Di rin po ako installer. Ramdam ko lang ang difference ng energy independence namin at gusto ko pong dumami ang converts sa kulto nating sunworshippers.\n\nThanks po\n\n# Some Questions to Get Started:\n\n1. **What is your average monthly kWh?**\n   * *Yung actual kWh consumption, not the bill price, kasi magkakaiba yung rates ng bawat provider.*\n2. **DAYTIME Appliances (8AM to 4PM habang may araw)** \n\n*For Example:*\n\n* 2x 1.5HP inverter aircon (5hrs)\n* 1x 1HP traditional aircon (2hrs)\n* 1x shower water heater (30mins)\n* 1x AirFryer (1hr)\n* 1x Induction Cooker (1hr)\n* 1x Electric Oven (2hrs)\n* 5x Washing machine sa laundry shop (8hrs)\n\n1. **NIGHTTIME Appliances (4PM to 8AM To be supplied by either the grid or battery)**\n\n*For Example:*\n\n* 2x 1.5HP inverter aircon (10hrs)\n* 2x Gaming PC (3hrs)\n* 1x Work PC (8hrs)\n* 1x Electric Treadmill (1hr)\n\n*\\*Note: it might help to use as a guide that one 1.5HP inverter aircon may use up to 7kWh per night, and a 16kWh battery has only 12kWh actual usable power considering min/max SOC%). If you have two 1.5HP aircon on for the whole night, you will connect to the grid early in the morning when the battery runs out, unless you get 2 batteries.*\n\n1. **ALWAYS ON Appliances**\n\n*For Example:*\n\n* 1x 2-Door Refrigerator\n* 1x Chest Freezer\n* 1x Water Pump\n* CCTV\n* Wi-Fi Router\n\n1. **Do you have any planned near-future purchases?**  *For Example:* Kung gusto mong magka-EV in the next 2 years, kailangan yung setup mo expandable para doon. Or kung magdadagdag ka ng aircon, etc.\n2. **Importante ba sa iyo na dapat walang blackout?**\n   * **Ok lang magka-blackout:** Grid-tied system\n   * **Bawal magka-blackout:** Hybrid system\n3. **Consistent and reliable ba ang voltage sa area niyo?** This concern is mostly for rural areas na hindi umaabot ng 220v ang sinusupply na kuryente.\n   * **Yes, consistent 220 voltage:** Pwede mag grid-tie, pwede mag hybrid, pwede mag net-metering\n   * **No, hindi consistent ang voltage:** Hybrid system only, depende sa lala ng undervoltage, wag ka na mag net-metering.\n\n# Additional Things You Will Need to Discuss with Installers:\n\n* **Roof Space Availability and Roof Tilt:** Mas mahal ang panels na mas mataas ang harvest per sqm, pero kung maliit lang ang bubong nyo baka mas iconsider niyo yon.\n* **Shading Issues:** May kapitbahay o puno ka bang haharang sa sunlight?\n* **Equipment Location:** Saan mo ilalagay yung inverter at batteries? \n   * Indoor (dapat may proper ventilation, at may onting ingay din yung fan nya pero tolerable naman. kung may noise cancelling yung mic mo habang nasa work call di naman sya makakaabala)\n   * Outdoor (garage, patio, lanai, balcony, roof deck, dapat may roofing at hindi under direct sunlight)\n* **Panels, Inverters, and Batteries Brand & Warranties:** Magkakaiba ang cycle lifespan ng mga brand -mas mahal, mas tatagal is the common sentiment. BUT, rapid ang change ng panel and battery tech, so okay lang kung ang afford mo lang ngayon ay yung murang brand, tapos mag upgrade ka nalang after 5 years. It might not be the cheapest option long-term, but it will still be cheaper than being on the grid for those 5 years while waiting for panel and battery tech to improve.\n* **Workmanship Warranties:** Magkakaiba ng offer yan bawat installer. A good installer will offer you a 2 years workmanship warranty with 3 site inspections within those 2 years,  while keeping in contact with you even after installation. A bad installer will use low-quality installation equipment and will not respond to your calls pag natapos na yung installation.\n* **Net Metering:** Ask your installer about net metering in your area dahil iba-iba ang experience ng mga tao. Baka sa area niyo madali lang, or baka kulang ang staff ng provider para mag-asikaso sa dami ng nag-aapply, or baka wala talagang net-metering sa area niyo.\n* **Budget and Financing Options:** You will get a clearer idea about how to go about this once you have all the other answers questioned.",
+      "score": 264,
+      "num_comments": 21,
+      "helpfulness": 306,
+      "created_utc": 1784425157,
+      "category_scores": {
+        "01-start-here": 20,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 11,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 16
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1td83h7",
+      "title": "Ariel solar aircon",
+      "selftext": "Meron na po ba sainyo gumagamit nito? May powerbank ba to, magagamit sa gabi kahit brownout??",
+      "score": 221,
+      "num_comments": 37,
+      "helpfulness": 295,
+      "created_utc": 1778785875,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1x72qsp",
+      "title": "Zero bill, finally!",
+      "selftext": "Got our solar system installed in May and net metering approved after 4 months. Our setup is hybrid with enough battery to cover our consumption in the evening. While the system itself saved us a lot, we never really reached zero bill until naactivate ang net metering. Many people would discourage you from applying for net metering dahil maraming requirements at matagal ang process, but I'd say it's totally worth it especially dahil one-time setup and investment lang sya.",
+      "score": 118,
+      "num_comments": 42,
+      "helpfulness": 202,
+      "created_utc": 1792112230,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1uvxp4e",
+      "title": "Di ba iiyak si Meralco neto?",
+      "selftext": "Pinatay ko na breaker sa poste para offgrid na lol.",
+      "score": 133,
+      "num_comments": 33,
+      "helpfulness": 199,
+      "created_utc": 1784001149,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 4
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s181tn",
+      "title": "Day 2 of our Solar System",
+      "selftext": "Grabe, super happy with our system. Takot ako nung una baka masayang pera kaya talagang nagresearch ako. Had ours installed last Sunday at ito highest energy harvest (sorry di ko alam ang tamang term) namin. \n\nHere's what happened.\n\n1. I asked a lot of installers. Di naman ito mahirap kasi sa algorithm ng FB talagang kapag hinanap mo sa umpisa, ibabato niya lahat ng companies na provider. So lahat din minessage ko. \n\n2. They will ask you anong monthly electricity charge. Ours is at 17k. Most have said we needed 8kwH pero no budget para doon. Asked for a quotation for 6kwH. \n\n3. Battery or no battery? Our other problem kasi malaking budget ito. Initially grid tie nalang basta mabawasan bill namin sa kuryente. Ang problem, most ng consumption namin ay sa gabi. Sayang naman. Ayun decided na mag battery nalang kami.\n\n3. Battery size: 5, 10, 15, or 20? Depende kung gaano mo kagusto humaba yung consumption mo sa gabi. Syempre, the higher the capacity, the higher the cost. Nasa 10kwH yung kaya namin cost-wise. Sa mga gamit namin, they computed it would last 5 hours. On our first night, battery lasted until 230am. 2 25cuft ref, 1 2.5hp aircon, 1 1hp aircon, lights, 1 fan.\n\n4. Terms of payment. Ito problem kasi wala kaming cash. So I just looked for providers na pwede credit card. Sa credit card na ako magrerequest ng installment. \n\nFound a service provider, March 11. Ocular, March 14. Installed, March 22.\n\nHere is our highest yield, 12:47PM today.",
+      "score": 80,
+      "num_comments": 53,
+      "helpfulness": 186,
+      "created_utc": 1774242877,
+      "category_scores": {
+        "01-start-here": 10,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 8,
+        "04-net-metering-and-permits": 2,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1wu6lgu",
+      "title": "mas sulit ang solar sa mga mataas ang meralco bill",
+      "selftext": "i posted this on facebook. kaso tinadtad ng mga\n\n\" pm me for guidance\" lol\n\nnapa isip kasi ako about sa ROI\n\ntama ba tong computation ko.\n\nExample:\n\n6kW Hybrid Solar — around ₱330k\n\nMeralco bill: ₱4-5k/month\n\nSimple payback: around 6.5 year\n\npero yung mga malalaking consumption example\n\n 8–10kW Hybrid Solar — around ₱450k\n\nMeralco bill: ₱10k/month\n\nSimple payback: around 3.75 years\n\nKaya iniisip ko, parang mas sulit lang mag-solar kung malaki talaga monthly bill.\n\nBilis ng ROI.",
+      "score": 97,
+      "num_comments": 42,
+      "helpfulness": 181,
+      "created_utc": 1790778945,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v3178m",
+      "title": "Should I inform Meralco that I now have a hybrid solar setup?",
+      "selftext": "We just had a hybrid solar system installed. No net‑metering agreement, and it’s not set up to export power. Daytime load is mostly solar; when it’s cloudy or after sunset, the batteries cover until 20% SOC, then Meralco takes over until after sunrise the next day.\n\nI expect our Meralco usage to dip a little this month and drop sharply by August. My concern: will Meralco flag the sudden reduction? Should I proactively inform them to avoid any suspicion of tampering?",
+      "score": 73,
+      "num_comments": 52,
+      "helpfulness": 177,
+      "created_utc": 1784682328,
+      "category_scores": {
+        "01-start-here": 11,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 2,
+        "05-troubleshooting-and-faqs": 5
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t6op0y",
+      "title": "Opinion: If Meralco will demand a standard for grid-tie solar, they should pay excess energy produced by homes, not just credits.",
+      "selftext": "I can somewhat understand Meralco's POV on asking for standards to be set before people can do a grid-tie setup of their solar home setup, since there would really be some safety and grid management concerns that would need to be considered with more and more people installing solar.\n\nBut we should also start demanding that Meralco pay users not just in credits for excess energy produced, but to pay the home owners (up to a certain limit) for unused credits. Mainly because of two important points:\n\n1. Asking home owners to use more established installers and brands means more expensive solar installations. This will provide some relief for homeowners to follow the guidelines and permit process since there's a possibility to recoup the costs through monetary earnings.\n2. If we're really serious in moving towards a bigger share of renewables in our energy mix, then this will incentivise more people to install solar. And the payment should be fair - meaning the rates should be at the same (or similar) generation rates that Meralco is paying producers.",
+      "score": 105,
+      "num_comments": 19,
+      "helpfulness": 143,
+      "created_utc": 1778190690,
+      "category_scores": {
+        "01-start-here": 15,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 5,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v9lncx",
+      "title": "Rainy day harvest",
+      "selftext": "Lesson learned, kagabi maulan and malamig naman na. Pero nag babad parin aircons and inubos battery. Para talaga masulit ang solar, need rin aralin ang consumption and changes ng harvest depende sa panahon. \n\nSKL\n\nSupposedly lalagyan ko lang sana ng bubong tong system ko kasi under siya ng aircon, pero mas ok pala na louvered aluminum. Mas luminis yung itsura.",
+      "score": 82,
+      "num_comments": 29,
+      "helpfulness": 140,
+      "created_utc": 1785299409,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tjqbs9",
+      "title": "Is it worth magpasolar if bill is <3k?",
+      "selftext": "Regular bill namin is mga 1-2k pero 2.5k this month. 2 aircon(isang 24/7 and ung isa is pang gabi lang) and 1 ref. Planning to install another aircon sa sala and estimate ko is magiging 2-4k ang bill ofc with premium na ac para tipid. Mga how much needed kaya? Anyone can give their estimates. Thanks!",
+      "score": 18,
+      "num_comments": 47,
+      "helpfulness": 112,
+      "created_utc": 1779382041,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1qklogj",
+      "title": "Is this optimum setup for our house?",
+      "selftext": "Gusto ko lang malaman kung optimum yung proposal samin given our consumption. Bill namin ay 10-12k. 8 kami sa bahay. Appliances na laging bukas ay\n\n5x ac (di namin laging bukas lahat sa gabi kasi yung ibang rooms na may ac di naman bedroom. Isang bedroom lang yung gabigabi bukas, yung iba minsan bukas minsan hindi. \n\n2x ref (6cu ft saka 10 cu ft)\n\n2x desktop\n\n1x laptop\n\nwifi router\n\nStove\n\nTv\n\nBale gusto ko sana po alamin thoughts nyo kung ok yung proposal samin and accurate ba yung estimate nya sa savings? I understand di esksakto pero malapit naman kaya? Salamat po.",
+      "score": 12,
+      "num_comments": 48,
+      "helpfulness": 108,
+      "created_utc": 1769157912,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1swwxnv",
+      "title": "33k electricity bill",
+      "selftext": "Yes, our meralco bill is 33k. Any recos for solar panels? Kinda new to this stuff. Use case is for typical house consumption + kitchen exhaust ducting (our business is catering so our kitchen is very active).",
+      "score": 58,
+      "num_comments": 23,
+      "helpfulness": 104,
+      "created_utc": 1777275947,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 2,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1ssm1eq",
+      "title": "For people whose energy consumption is under 5k monthly is it worth it to change to solar energy?",
+      "selftext": "For context, this is our average consumption per month. Davao kami which is a good location sana for a Solar Energy. Will this benefit me especially if I also want to opt na mag installment if meron para duon nalang mag babayad. Is it worth it or stick nalang dito? Your insights are highly appreciated.",
+      "score": 47,
+      "num_comments": 28,
+      "helpfulness": 103,
+      "created_utc": 1776865651,
+      "category_scores": {
+        "01-start-here": 9,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1w64xqg",
+      "title": "Sharing my 12kw Hybrid",
+      "selftext": "",
+      "score": 64,
+      "num_comments": 16,
+      "helpfulness": 96,
+      "created_utc": 1788435598,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t4tqdq",
+      "title": "MERALCO VS SOLAR",
+      "selftext": "Anong say nyo sa pakikielam ni meralco sa solar ngyon na nasisilip sila 😁\n\nFor me: sana isupport nila kesa mag issue sila na for orevention keme . Dinila naisip mas lalong mag oopen ang tao to learn more about solar if they continue to do what they does today. Mas matalino na ang generation ngayon mas accessible na ang lahat kaya mas okey to start kahit maliit na solar ang build from that 💕",
+      "score": 43,
+      "num_comments": 26,
+      "helpfulness": 95,
+      "created_utc": 1778018075,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1whovkm",
+      "title": "Is this ok?",
+      "selftext": "This company offered me their package 2 hybrid set up plus 40k installation what do you think of this package?\n\nwe have a monthly bill of 5k.",
+      "score": 61,
+      "num_comments": 13,
+      "helpfulness": 87,
+      "created_utc": 1789538981,
+      "category_scores": {
+        "01-start-here": 5,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tff9op",
+      "title": "Is this pricing okay?",
+      "selftext": "I inquired na ang icoconnect lang if ever sa solar for now is 1 1hp split type ac, laptop, chargers. They told me na okay na daw ang 3kw for that. Sa brands ng equipment are these okay? Opting for hybrid system.",
+      "score": 43,
+      "num_comments": 21,
+      "helpfulness": 85,
+      "created_utc": 1778992443,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xhpxdu",
+      "title": "Paano gawin ang unli aircon??",
+      "selftext": "Hi mga ka solar!! so madami akong nababasa at nakikita sa socmed na wala daw patayan ang aircon nila dahil naka solar na sila. so me just curious lang, paano nila ginagawa yun??\n\nMay 3HP split type aircon kami na nasa dining, gusto ko sana cya gawing unli or medyo tagalan ang gamit??\n\nfor now ginagamit ko lang ang AC pag lunch time, aroundn10:30 - 2 or 3pm depende sa sikat ng araw.\n\nMeron po akong 2 200ah 51.2V na battery.\n\nWell di po ako sure kung kaya ba ng battery ko yung ganun considering na 3HP ang aircon. kung hindi man po kaya, okey lang no worries.",
+      "score": 23,
+      "num_comments": 31,
+      "helpfulness": 85,
+      "created_utc": 1793198462,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vio20c",
+      "title": "Help us decide. Yung monthly Meralco bill kasi namin ngayon umaabot na 8k per month. Pero last year average lang namin is 5k to 6k per month. Planning to get Solar Hybrid.",
+      "selftext": "Our option is 6kW with 16kWH Hybrid setup priced at 340k. Kaso sabi ng contractor eh yung battery aabot lang hanggang 2 or 3 AM using our AC na 1.5 HP inverter type pero usual temperature namin is 26° lang. \n\nWe asked if we upgrade to 8 kW with additional 314 h battery and 4 panels., price will be 480k na. And dito sabi nya kaya na daw magdamag yung power.\n\nWorth it ba na we go 8kW? Yung price difference kasi is di rin biro. Kasi let's say we opt the 6kW lang pero magkakaron pa din kami ng 2k monthly bill sa meralco. 5years ROI din kasi yung difference. Iniisip din namin na baka over na yung 8kW. Pero sa nangyayari kasi ngayon sa Meralco pataas ng pataas yung bill.",
+      "score": 19,
+      "num_comments": 31,
+      "helpfulness": 81,
+      "created_utc": 1786168893,
+      "category_scores": {
+        "01-start-here": 14,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 11,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 6
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s4qszd",
+      "title": "Is this set-up good for our consumption?",
+      "selftext": "",
+      "score": 34,
+      "num_comments": 23,
+      "helpfulness": 80,
+      "created_utc": 1774576048,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1nbtg06",
+      "title": "Hello! My monthly average bill is 25-30k. Usually 1k something yung naconsume ko na kuryente per month. Average kwh ni meralco is 14 pesos more or less. Ano kayang magandang offer ng solar panel ang okay? Pasok na kaya yung 7kw?",
+      "selftext": "",
+      "score": 8,
+      "num_comments": 35,
+      "helpfulness": 78,
+      "created_utc": 1757351175,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 4,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t7zrdy",
+      "title": "For PH homeowners with solar: what benefits actually showed up after installation?",
+      "selftext": "Saw Meralco rates creep up again and figured it's a good time to lay out what a solar setup actually gives you — beyond just \"lower bills.\" Not trying to sell anything; just putting together the practical benefits I've gathered from this sub and personal research. Hoping this helps anyone still on the fence think through whether solar makes sense for their situation.\n\n**1. Bill reduction (yes, but with caveats)**\n\nThe most obvious one. If you're paying ₱12–15/kWh during peak hours, every kWh your panels generate during the day is a kWh you're not buying from the grid. But how much you save depends heavily on your daytime usage pattern, roof orientation, and system size. A 3 kW setup won't eliminate your bill — it'll shrink it. A bigger system with batteries can get you closer to zero, but the upfront cost scales accordingly.\n\n**2. Backup power during brownouts**\n\nThis is the benefit people underestimate until they actually need it. With a hybrid inverter and battery, you keep your essentials running when the grid goes down. How long you lasts depends on your battery capacity and what you're running — a fridge + lights + router is very different from running AC + washing machine + everything else. Pure grid-tied systems without batteries will *not* keep you powered during outages (safety anti-islanding requirement), so if brownout resilience matters to you, factor batteries into the design from the start.\n\n**3. Load shifting and time-of-use optimization**\n\nIf you have a battery, you can store solar energy during the day and use it during expensive peak hours in the evening. Even without time-of-use rates, this means you're not drawing from the grid when rates are highest. This gets more valuable if utilities move further toward TOU pricing structures.\n\n**4. Energy awareness and behavior change**\n\nHaving solar changes how you think about electricity. You start noticing what draws power, when you use it, and where you can shift loads to daytime. Many people in this sub end up being more energy-efficient overall just because they're watching their production and consumption numbers. That awareness alone can reduce waste even before the panels start generating.\n\n**5. Net metering credits**\n\nUnder the DOE's net metering program, excess solar you feed back to the grid earns you credits on your next bill. The credit rate is based on the blended generation charge (not the full retail rate), so you're not getting a 1:1 offset — but it still reduces what you owe. The process has gotten smoother with recent DOE reforms, though getting your REC meter installed can still take time depending on your utility.\n\n**6. Long-term hedge against rate increases**\n\nElectricity rates in the Philippines have gone up significantly over the past few years. Solar doesn't make your rates go down — it locks in a portion of your energy cost at the price of your system. Once it's paid off, that portion is essentially free (minus maintenance and eventual inverter/battery replacement). How long that takes depends on your system cost, your current rates, and how much you actually use during daylight hours.\n\n**7. Realistic limitations to keep in mind**\n\n- **Roof space and orientation matter.** Not every roof can fit enough panels to make a dent. South-facing with minimal shading is ideal; anything else reduces yield.\n- **Battery costs are still high.** Good lithium batteries aren't cheap, and lead-acid alternatives have shorter lifespans.\n- **Maintenance isn't zero.** Panels need occasional cleaning, inverters have lifespans (typically 10–15 years), and connections should be checked periodically.\n- **Permitting and interconnection take time.** Factor in the administrative timeline, not just the installation cost.\n- **Your ROI depends on your usage pattern.** If you're not home during the day and don't have a battery, a lot of your solar goes to the grid at the lower net metering rate instead of offsetting your peak-rate consumption.\n\n---\n\nSo — if you already have a setup, what surprised you most about the actual benefits vs. what you expected before installing? And if you're still deciding, what's the biggest question holding you back?",
+      "score": 42,
+      "num_comments": 17,
+      "helpfulness": 76,
+      "created_utc": 1778317628,
+      "category_scores": {
+        "01-start-here": 12,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 12,
+        "05-troubleshooting-and-faqs": 8
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s33yho",
+      "title": "Zero bill",
+      "selftext": "Hi, possible po bang magzero bill pag nakahybrid? 282 kWh ang last consumption na namin sa meralco.\nSet up:\n10 kwp hybrid\n33.177 kWhr lifepo4 battery",
+      "score": 1,
+      "num_comments": 36,
+      "helpfulness": 73,
+      "created_utc": 1774423285,
+      "category_scores": {
+        "01-start-here": 9,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tqqwzx",
+      "title": "Happy si client",
+      "selftext": "May ongoing brownout ngayon sa Neeco 2 and almost 24 hours na. Kakainstall lang namin last week ng solar nya and sobrang happy ng client ko kasi hindi brown out sa bahay nila and nakakapag aircon pa sila.",
+      "score": 53,
+      "num_comments": 10,
+      "helpfulness": 73,
+      "created_utc": 1780028994,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tlygra",
+      "title": "Is it overpriced?",
+      "selftext": "16 kW grid-tie setup",
+      "score": 15,
+      "num_comments": 28,
+      "helpfulness": 71,
+      "created_utc": 1779586982,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s7kcb8",
+      "title": "Alin ba dapat for our needs? Ano pinaka sulit.",
+      "selftext": "Average monthly consumption 350-450kwh. Lesser compared to last year (800-900) since we stopped using the 2hp inverter aircon. (14yo aircon) planning to change this into 1.5hp aircon nalang din. \n\n1.5hp aircon (4pm-6am)\n\n2 tv\n\nAirfryer\n\n2 water heater\n\nFridge inverter (13yo na din) \n\nFans and lights\n\nAlso if may marerecommend kayong solar installer paki reco nalang din.",
+      "score": 27,
+      "num_comments": 21,
+      "helpfulness": 69,
+      "created_utc": 1774857636,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vspvpi",
+      "title": "Off grid update",
+      "selftext": "",
+      "score": 49,
+      "num_comments": 10,
+      "helpfulness": 69,
+      "created_utc": 1787153758,
+      "category_scores": {
+        "01-start-here": 8,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1su1qo7",
+      "title": "Is this package fair or overpriced?",
+      "selftext": "We've been eyeing the 6kW hybrid setup from this provider in Pangasinan. I just want to know other people's thoughts before proceeding with the installation. Thanks!",
+      "score": 27,
+      "num_comments": 20,
+      "helpfulness": 67,
+      "created_utc": 1776994449,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s7mkl5",
+      "title": "6.1kW Solar System - Mababa ba yung 13.6 kWh daily yield?",
+      "selftext": "Hi guys, ask lang sana ako for insights.\n\nI have a **6.1 kW solar system**, and based sa monitoring ko, average daily yield ko is around **13.6 kWh/day**.\n\nNormal lang ba ‘to or medyo mababa?\n\nFor context:\n\n* Location: Malolos, Bulacan\n* No battery\n* Typical household usage\n\nBased kasi sa nababasa ko, parang dapat nasa **20+ kWh/day** yung ganitong size, so napapaisip ako kung may issue ba sa setup ko/ \n\nSa mga may similar setup:  \nIlan average daily yield niyo?  \nAno possible causes if mababa?\n\nAppreciate any insights. Thanks!",
+      "score": 7,
+      "num_comments": 29,
+      "helpfulness": 65,
+      "created_utc": 1774865864,
+      "category_scores": {
+        "01-start-here": 8,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1uld0an",
+      "title": "Just wrapped up a sleek Tesla Wall Connector installation balanced perfectly for a 10kW Solar setup! ☀️⚡🚗",
+      "selftext": "Just wanted to share our latest project completion over at Kent Solar Solutions -(https://kentsolarsolutions.com/ev-charger-installation). We just finished setting up a premium Tesla Wall Connector for a client who wanted to maximize their home solar array and charge their EV using 100% clean, home-generated sunshine.\n\nThe main challenge here was load management. While the physical hardware is capable of 32A, we intelligently configured and capped the charging rate at **25A (\\~5kW)**. Because the client runs a **10kW solar inverter setup**, setting it to 25A creates the perfect sweet spot—leaving plenty of headroom for regular household appliances to run simultaneously without overloading the solar system or pulling aggressively from the grid.\n\nHere are the quick specs on the integration:\n\n* **EV Charger:** Tesla Wall Connector (Gen 3)\n* **Hardware Capability:** Capped at 32A max physical delivery\n* **Active Configuration:** Balanced at **25A / 5kW charging**\n* **Power Source:** Integrated with a **10kW Solar Inverter Setup**\n\nThe placement gave us a perfect, low-profile layout right next to the parking bay with zero messy wires. By dialing in the commission settings to 25A, this client can literally drive on free daytime sunshine while keeping their total home energy load beautifully balanced.\n\nOn a side note: While we love doing massive hybrid solar and heavy-duty battery setups, we are incredibly proud of how our official EV charger installation service is rolling out! We don't just plug chargers in; we engineer them to fit your specific solar capacity.\n\nHappy to answer any questions about load balancing an EV charger on a 10kW inverter, commissioning settings, or the installation process. Let me know what you guys think!\n\nOfficial Website - [https://kentsolarsolutions.com/ev-charger-installation](https://kentsolarsolutions.com/ev-charger-installation)  \nOfficial Fabebook - [https://www.facebook.com/kentsolarsolutions/](https://www.facebook.com/kentsolarsolutions/) \n\nContact Persoan: Jillian D",
+      "score": 47,
+      "num_comments": 9,
+      "helpfulness": 65,
+      "created_utc": 1782983172,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 6,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s6s25p",
+      "title": "Need your opinion which one should I get",
+      "selftext": "Hello po, just need your opinion kung sapat na po yung 3.4kw hybrid or need mag 5.2kwh w/ 5kwh 100a battery for this appliances na we have. 1 ref, 1 freezer, 1 PC, 1 rice cooker, 2 tv & 1 0.5hp aircon. Medyo tight din po kse ang budget sagad 250k for solar installation. Thank you",
+      "score": 42,
+      "num_comments": 11,
+      "helpfulness": 64,
+      "created_utc": 1774781905,
+      "category_scores": {
+        "01-start-here": 5,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1ukkci5",
+      "title": "Is GoSolar really that bad?",
+      "selftext": "Initially, September 12 pa installation date then we have been notified twice, from August 12 then this July 30 na. Grid Tie na 7kW ang ipapakabit ko worth 362K on a stone coated roof, after that deal ang dami ko ng nababasang bad reviews especially after-sales eh yun pa naman pinaka concern ko dahil takot ako magka roof leakage. I can still cancel, pero ganun ba talaga ka lala yung quality ng service nila? DevSolutions nalang yung isang choice ko baka may mag reco parin kayo, ayaw ko kasi nung aggressive na sales talks. Thank you in advance",
+      "score": 14,
+      "num_comments": 24,
+      "helpfulness": 62,
+      "created_utc": 1782909062,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v4yexk",
+      "title": "Upgrade from 6.3 kW Grid-Tied to 10–16 kW Hybrid – Advice?",
+      "selftext": "Hi everyone,  \nI currently have a **6.3 kW grid-tied system** with a **5 kW inverter** and **net metering.** The system is about **5 years old**. Our monthly bill is still 10-15k.  \nI’m planning to upgrade to a **10–16 kW hybrid system** with a **15 kWh battery**, preferably reusing my existing panels and adding more if needed.  \nWould you recommend:  \nReplacing the existing inverter with one large hybrid inverter, or  \nKeeping the current system and installing a second hybrid inverter?  \nAlso, which inverter and battery brands have been the most reliable based on your experience? Estimated cost?",
+      "score": 14,
+      "num_comments": 24,
+      "helpfulness": 62,
+      "created_utc": 1784860105,
+      "category_scores": {
+        "01-start-here": 17,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v8xyg2",
+      "title": "1.4M monthly Bill",
+      "selftext": "Hi! We’re looking to get solar installed in a 5 story building. Meralco bill is 1.4M monthly and on initial check theres enough space for 100kw worth of panels. For those who have experience with this, can you help me with the below:\n\n1. How much savings did you get vs investment  \n2. Worth it ba?  \n3. Who are contractors who can handle this size of project? How do you vet a contractor if they can actually deliver on this size of contract?",
+      "score": 30,
+      "num_comments": 16,
+      "helpfulness": 62,
+      "created_utc": 1785243947,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 2,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1wsaush",
+      "title": "Meralco rate after solar installation",
+      "selftext": "Normal lang ba na mas mataas compared sa usual ang meralco rate kapag naka solar or kapag suddenly bumaba consumption? \n\nContext: Our bill states 16.34 php per kwH while our neighbor with no solar system is only at 14 php per kwH.",
+      "score": 7,
+      "num_comments": 27,
+      "helpfulness": 61,
+      "created_utc": 1790590916,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 0,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    }
+  ]
+}

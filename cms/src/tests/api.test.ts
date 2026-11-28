@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type {AddressInfo} from 'node:net';
+import {createCmsApp} from '../server.js';
+
+async function runTests() {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'docusaurus-cms-test-'));
+  const docsDir = path.join(tmpRoot, 'docs');
+  const uploadsDir = path.join(tmpRoot, 'uploads');
+  const dbPath = path.join(tmpRoot, 'cms.db');
+  fs.mkdirSync(docsDir, {recursive: true});
+
+  const instance = createCmsApp({
+    port: 0,
+    nodeEnv: 'test',
+    docsDir,
+    uploadsDir,
+    dbPath,
+  });
+
+  const server = await new Promise<ReturnType<typeof instance.app.listen>>(
+    (resolve) => {
+      const s = instance.app.listen(0, '127.0.0.1', () => resolve(s));
+    },
+  );
+  const port = (server.address() as AddressInfo).port;
+  const baseUrl = `http://127.0.0.1:${port}/api`;
+
+  async function apiFetch(
+    route: string,
+    options: RequestInit = {},
+    token?: string,
+  ) {
+    const headers: Record<string, string> = {
+      ...(options.body instanceof FormData ? {} : {'Content-Type': 'application/json'}),
+      ...(token ? {Authorization: `Bearer ${token}`} : {}),
+    };
+    const res = await fetch(`${baseUrl}${route}`, {...options, headers});
+    const body = await res.json().catch(() => ({}));
+    return {status: res.status, headers: res.headers, body};
+  }
+
+  try {
+    // 1. Health & security headers
+    const health = await apiFetch('/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(health.headers.get('x-frame-options'), 'DENY');
+    assert.equal(health.headers.get('referrer-policy'), 'no-referrer');
+
+    // 2. First user automatically becomes Admin; subsequent become Contributor
+    const reg1 = await apiFetch('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'founder',
+        email: 'founder@example.com',
+        password: 'StrongAdminPassword123!',
+      }),
+    });
+    assert.equal(reg1.status, 201);
+    assert.equal(reg1.body.user.role, 'admin');
+    const adminToken = reg1.body.token as string;
+
+    const reg2 = await apiFetch('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'modcandidate',
+        email: 'mod@example.com',
+        password: 'StrongModPassword123!',
+      }),
+    });
+    assert.equal(reg2.status, 201);
+    assert.equal(reg2.body.user.role, 'contributor');
+    const modUserId = reg2.body.user.id as number;
+    const modToken = reg2.body.token as string;
+
+    const reg3 = await apiFetch('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'writer',
+        email: 'writer@example.com',
+        password: 'StrongWriterPassword123!',
+      }),
+    });
+    assert.equal(reg3.status, 201);
+    assert.equal(reg3.body.user.role, 'contributor');
+    const writerToken = reg3.body.token as string;
+
+    // 3. Contributor post submission -> pending_approval (cannot directly publish)
+    const ctRes = await apiFetch('/content-types', {}, adminToken);
+    const firstCtId = ctRes.body.contentTypes[0].id as number;
+
+    const contribPost = await apiFetch(
+      '/posts',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          content_type_id: firstCtId,
+          slug: 'solar-battery-tips',
+          title: 'LiFePO4 Battery Tips for PH Homes',
+          excerpt: 'How to size 51.2V batteries',
+          body_mdx: '# LiFePO4 Tips\n\nUse 80% DoD for longevity.',
+          status: 'published',
+          comments_enabled: true,
+        }),
+      },
+      writerToken,
+    );
+    assert.equal(contribPost.status, 201);
+    assert.equal(contribPost.body.post.status, 'pending_approval');
+    const postId = contribPost.body.post.id as number;
+
+    // 4. Admin promotes User 2 to Moderator
+    const promoteRes = await apiFetch(
+      `/users/${modUserId}/role`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({role: 'moderator'}),
+      },
+      adminToken,
+    );
+    assert.equal(promoteRes.status, 200);
+    assert.equal(promoteRes.body.user.role, 'moderator');
+
+    // 5. Moderator approves & publishes Contributor's post -> syncs to docsDir
+    const reviewRes = await apiFetch(
+      `/posts/${postId}/review`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          decision: 'approve_publish',
+          review_notes: 'Great guide!',
+        }),
+      },
+      modToken,
+    );
+    assert.equal(reviewRes.status, 200);
+    assert.equal(reviewRes.body.post.status, 'published');
+    assert.ok(fs.existsSync(path.join(docsDir, reviewRes.body.post.file_path)));
+
+    // 6. Full-text FTS5 & faceted search
+    const searchRes = await apiFetch('/search?q=LiFePO4', {}, adminToken);
+    assert.equal(searchRes.status, 200);
+    assert.ok(searchRes.body.total >= 1);
+    assert.ok(Array.isArray(searchRes.body.facets.contentTypes));
+
+    // 7. Per-post comments (enabled -> succeeds; disabled -> 403)
+    const commentOk = await apiFetch('/comments', {
+      method: 'POST',
+      body: JSON.stringify({
+        post_id: postId,
+        author_name: 'Juan',
+        body: 'Super helpful battery guide!',
+      }),
+    });
+    assert.equal(commentOk.status, 201);
+
+    await apiFetch(
+      `/posts/${postId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({comments_enabled: false}),
+      },
+      modToken,
+    );
+    const commentBlocked = await apiFetch('/comments', {
+      method: 'POST',
+      body: JSON.stringify({
+        post_id: postId,
+        author_name: 'Maria',
+        body: 'Should be blocked',
+      }),
+    });
+    assert.equal(commentBlocked.status, 403);
+
+    // 8. Scheduling (one-off due immediately + recurring cron)
+    const draftPost = await apiFetch(
+      '/posts',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          content_type_id: firstCtId,
+          slug: 'scheduled-guide',
+          title: 'Scheduled Solar Guide',
+          body_mdx: '# Scheduled\n\nAuto published.',
+          status: 'draft',
+        }),
+      },
+      adminToken,
+    );
+    const schedPostId = draftPost.body.post.id as number;
+    const schedCreate = await apiFetch(
+      '/schedules',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          post_id: schedPostId,
+          action: 'publish',
+          schedule_type: 'once',
+          run_at: new Date(Date.now() - 1000).toISOString(),
+        }),
+      },
+      adminToken,
+    );
+    assert.equal(schedCreate.status, 201);
+
+    const runNow = await apiFetch('/schedules/run-now', {method: 'POST'}, adminToken);
+    assert.equal(runNow.status, 200);
+    assert.equal(runNow.body.executed, 1);
+
+    const cronSched = await apiFetch(
+      '/schedules',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          post_id: schedPostId,
+          action: 'publish',
+          schedule_type: 'recurring',
+          cron_expr: '0 9 * * 1',
+        }),
+      },
+      adminToken,
+    );
+    assert.equal(cronSched.status, 201);
+    assert.ok(cronSched.body.schedule.next_run_at);
+
+    // 9. Media upload (local) & bulk delete
+    const fd = new FormData();
+    fd.append('files', new Blob(['hello solar'], {type: 'text/plain'}), 'notes.txt');
+    const upRes = await apiFetch('/media/upload', {method: 'POST', body: fd}, adminToken);
+    assert.equal(upRes.status, 201);
+    assert.equal(upRes.body.media.length, 1);
+    const mediaId = upRes.body.media[0].id as number;
+
+    const delMedia = await apiFetch(
+      '/media/bulk-delete',
+      {method: 'POST', body: JSON.stringify({ids: [mediaId]})},
+      adminToken,
+    );
+    assert.equal(delMedia.status, 200);
+    assert.equal(delMedia.body.deleted, 1);
+
+    // 10. Admin Hand-Down (Transfer Admin to Moderator)
+    const transferRes = await apiFetch(
+      '/users/transfer-admin',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          targetUserId: modUserId,
+          currentPassword: 'StrongAdminPassword123!',
+          newRoleForSelf: 'moderator',
+        }),
+      },
+      adminToken,
+    );
+    assert.equal(transferRes.status, 200);
+
+    const newAdminMe = await apiFetch('/auth/me', {}, modToken);
+    assert.equal(newAdminMe.body.user.role, 'admin');
+    const oldAdminMe = await apiFetch('/auth/me', {}, adminToken);
+    assert.equal(oldAdminMe.body.user.role, 'moderator');
+
+    // 11. Analytics summary
+    await apiFetch('/analytics/track', {
+      method: 'POST',
+      body: JSON.stringify({path: '/docs/intro', event_type: 'page_view'}),
+    });
+    const analytics = await apiFetch('/analytics/summary', {}, modToken);
+    assert.equal(analytics.status, 200);
+    assert.ok(analytics.body.totals.pageViews >= 1);
+    assert.ok(analytics.body.totals.searches >= 1);
+
+    console.log('ALL 11 CMS API, AUTH, RBAC, CRUD, SEARCH, STORAGE & SCHEDULER TESTS PASSED!');
+  } finally {
+    server.close();
+    instance.close();
+    fs.rmSync(tmpRoot, {recursive: true, force: true});
+  }
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

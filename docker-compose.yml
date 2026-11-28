@@ -1,0 +1,24 @@
+services:
+  docusaurus-cms:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: solarph-docusaurus-cms
+    restart: unless-stopped
+    ports:
+      - "${CMS_PORT:-4000}:4000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      CMS_PORT: 4000
+      SQLITE_PATH: /app/data/cms.db
+      UPLOADS_DIR: /app/uploads
+      DOCS_DIR: /app/docs
+      DOCUSAURUS_BUILD_DIR: /app/build
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+      - ./docs:/app/docs

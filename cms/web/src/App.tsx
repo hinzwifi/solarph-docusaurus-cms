@@ -1,0 +1,727 @@
+import React, {useEffect, useState} from 'react';
+import {
+  BarChart3,
+  CalendarClock,
+  CheckSquare,
+  Columns3,
+  Edit3,
+  FileText,
+  Image as ImageIcon,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  Shield,
+  Sun,
+  Table as TableIcon,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  api,
+  type ContentType,
+  type Post,
+  type User,
+} from './api/client';
+import VisualEditor from './components/VisualEditor';
+import GovernancePage from './pages/GovernancePage';
+import MediaPage from './pages/MediaPage';
+import OperationsPage from './pages/OperationsPage';
+
+type NavTab =
+  | 'content'
+  | 'approvals'
+  | 'media'
+  | 'schedules'
+  | 'comments'
+  | 'analytics'
+  | 'users'
+  | 'permissions'
+  | 'settings';
+
+function statusBadgeClass(status: Post['status']): string {
+  switch (status) {
+    case 'published':
+      return 'badge badgePublished';
+    case 'pending_approval':
+      return 'badge badgePending';
+    case 'scheduled':
+      return 'badge badgeScheduled';
+    case 'rejected':
+      return 'badge badgeRejected';
+    default:
+      return 'badge badgeDraft';
+  }
+}
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [hasUsers, setHasUsers] = useState(true);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const [tab, setTab] = useState<NavTab>('content');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light',
+  );
+
+  // Content state
+  const [contentTypes, setContentTypes] = useState<ContentType[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [viewMode, setViewMode] = useState<'table' | 'grid' | 'kanban'>('table');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [editingPost, setEditingPost] = useState<Post | null | 'new'>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  async function bootstrapAuth() {
+    setAuthLoading(true);
+    try {
+      const setup = await api.setupStatus();
+      setHasUsers(setup.hasUsers);
+      if (!setup.hasUsers) {
+        setAuthMode('register');
+      }
+      const me = await api.me();
+      setUser(me.user);
+    } catch {
+      setUser(null);
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void bootstrapAuth();
+  }, []);
+
+  async function loadContent() {
+    if (!user) return;
+    try {
+      const ctRes = await api.listContentTypes();
+      setContentTypes(ctRes.contentTypes);
+
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (typeFilter) params.set('content_type', typeFilter);
+      if (statusFilter) params.set('status', statusFilter);
+
+      const searchRes = await api.search(params);
+      setPosts(searchRes.results);
+      const pendingFacet = searchRes.facets.statuses.find(
+        (s) => s.status === 'pending_approval',
+      );
+      setPendingCount(pendingFacet?.count ?? 0);
+    } catch {
+      // ignore transient errors
+    }
+  }
+
+  useEffect(() => {
+    if (user && tab === 'content' && editingPost === null) {
+      void loadContent();
+    }
+  }, [user, tab, searchQuery, typeFilter, statusFilter, editingPost]);
+
+  async function handleAuthSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      if (authMode === 'register') {
+        const res = await api.register({username, email, password});
+        setUser(res.user);
+        setHasUsers(true);
+      } else {
+        const res = await api.login({identifier, password});
+        setUser(res.user);
+      }
+      setPassword('');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
+    }
+  }
+
+  async function handleLogout() {
+    await api.logout();
+    setUser(null);
+    setEditingPost(null);
+    setTab('content');
+  }
+
+  async function openPostEditor(postId: number) {
+    const res = await api.getPost(postId);
+    setEditingPost(res.post);
+  }
+
+  async function handleDeletePost(postId: number) {
+    await api.deletePost(postId);
+    await loadContent();
+  }
+
+  if (authLoading) {
+    return (
+      <div className="authPage">
+        <div className="authCard" style={{textAlign: 'center'}}>
+          Loading SolarPH CMS...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="authPage">
+        <form className="authCard stack" onSubmit={(e) => void handleAuthSubmit(e)}>
+          <div style={{display: 'flex', alignItems: 'center', gap: '0.65rem'}}>
+            <div className="brandMark">
+              <Sun size={16} />
+            </div>
+            <div>
+              <h1 style={{margin: 0, fontSize: '1.15rem'}}>Docusaurus CMS</h1>
+              <div style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
+                {!hasUsers
+                  ? 'First account automatically becomes Admin'
+                  : authMode === 'register'
+                    ? 'New accounts start as Contributor'
+                    : 'Sign in to manage documentation'}
+              </div>
+            </div>
+          </div>
+
+          {authError && <div className="alertError">{authError}</div>}
+
+          {authMode === 'register' ? (
+            <>
+              <div className="fieldGroup">
+                <label className="fieldLabel" htmlFor="reg-user">Username</label>
+                <input
+                  id="reg-user"
+                  className="input"
+                  required
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="admin"
+                />
+              </div>
+              <div className="fieldGroup">
+                <label className="fieldLabel" htmlFor="reg-email">Email</label>
+                <input
+                  id="reg-email"
+                  type="email"
+                  className="input"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="login-id">Username or Email</label>
+              <input
+                id="login-id"
+                className="input"
+                required
+                autoCapitalize="none"
+                autoCorrect="off"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="admin or you@example.com"
+              />
+            </div>
+          )}
+
+          <div className="fieldGroup">
+            <label className="fieldLabel" htmlFor="auth-pass">
+              Password {authMode === 'register' && '(min 10 chars, Argon2id hashed)'}
+            </label>
+            <input
+              id="auth-pass"
+              type="password"
+              className="input"
+              required
+              minLength={authMode === 'register' ? 10 : 1}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••"
+            />
+          </div>
+
+          <button type="submit" className="btn btnPrimary">
+            {authMode === 'register'
+              ? !hasUsers
+                ? 'Create Admin Account'
+                : 'Register as Contributor'
+              : 'Sign In'}
+          </button>
+
+          {hasUsers && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setAuthError('');
+                setAuthMode(authMode === 'login' ? 'register' : 'login');
+              }}
+            >
+              {authMode === 'login'
+                ? 'Need an account? Register as Contributor'
+                : 'Already have an account? Sign In'}
+            </button>
+          )}
+        </form>
+      </div>
+    );
+  }
+
+  const navItems: {
+    id: NavTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+    roles?: User['role'][];
+  }[] = [
+    {id: 'content', label: 'Content', icon: <FileText size={16} />},
+    {
+      id: 'approvals',
+      label: 'Approvals',
+      icon: <CheckSquare size={16} />,
+      badge: pendingCount > 0 ? pendingCount : undefined,
+      roles: ['admin', 'moderator'],
+    },
+    {id: 'media', label: 'Media Manager', icon: <ImageIcon size={16} />},
+    {id: 'schedules', label: 'Scheduling', icon: <CalendarClock size={16} />},
+    {
+      id: 'comments',
+      label: 'Comments',
+      icon: <MessageSquare size={16} />,
+      roles: ['admin', 'moderator'],
+    },
+    {id: 'analytics', label: 'Analytics', icon: <BarChart3 size={16} />},
+    {
+      id: 'users',
+      label: 'Users & Roles',
+      icon: <Users size={16} />,
+      roles: ['admin', 'moderator'],
+    },
+    {id: 'permissions', label: 'Permissions', icon: <Shield size={16} />},
+    {id: 'settings', label: 'Settings', icon: <Settings size={16} />},
+  ];
+
+  const visibleNav = navItems.filter(
+    (item) => !item.roles || item.roles.includes(user.role),
+  );
+
+  function selectTab(next: NavTab) {
+    setEditingPost(null);
+    setTab(next);
+    setDrawerOpen(false);
+  }
+
+  const currentHeading =
+    visibleNav.find((n) => n.id === tab)?.label || 'Content';
+
+  return (
+    <div className="appShell">
+      {drawerOpen && (
+        <div
+          className="drawerBackdrop"
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`sidebar ${drawerOpen ? 'sidebarOpen' : ''}`}>
+        <div className="brand">
+          <div className="brandMark">
+            <Sun size={16} />
+          </div>
+          <span>SolarPH CMS</span>
+        </div>
+
+        <nav className="navList" aria-label="CMS Navigation">
+          {visibleNav.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`navBtn ${tab === item.id ? 'navBtnActive' : ''}`}
+              onClick={() => selectTab(item.id)}
+            >
+              <span className="navBtnLeft">
+                {item.icon}
+                <span>{item.label}</span>
+              </span>
+              {item.badge !== undefined && (
+                <span className="badge badgePending num">{item.badge}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebarFooter">
+          <div className="userChip">
+            <div>
+              <div style={{fontWeight: 600}}>{user.username}</div>
+              <div style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>
+                {user.role}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btnSm"
+              title="Sign Out"
+              onClick={() => void handleLogout()}
+            >
+              <LogOut size={14} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="mainArea">
+        <header className="topBar">
+          <div className="topBarLeft">
+            <button
+              type="button"
+              className="menuToggle"
+              aria-label="Toggle Menu"
+              onClick={() => setDrawerOpen((v) => !v)}
+            >
+              {drawerOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+            <h1 className="pageTitle">{currentHeading}</h1>
+          </div>
+
+          <div className="topBarActions">
+            <a href="/" className="btn btnSm" target="_blank" rel="noreferrer">
+              View Docs
+            </a>
+            <button
+              type="button"
+              className="btn btnSm"
+              aria-label="Toggle color theme"
+              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+            >
+              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+            </button>
+            {tab === 'content' && editingPost === null && (
+              <button
+                type="button"
+                className="btn btnPrimary btnSm"
+                onClick={() => setEditingPost('new')}
+              >
+                <Plus size={15} /> New Post
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="contentContainer">
+          {tab === 'content' && editingPost !== null ? (
+            <VisualEditor
+              post={editingPost === 'new' ? null : editingPost}
+              contentTypes={contentTypes}
+              user={user}
+              onSaved={() => {
+                setEditingPost(null);
+                void loadContent();
+              }}
+              onClose={() => setEditingPost(null)}
+            />
+          ) : tab === 'content' ? (
+            <div className="stack">
+              <div className="panel rowBetween">
+                <div className="toolbar" style={{flex: 1}}>
+                  <div style={{position: 'relative', flex: 1, minWidth: '200px'}}>
+                    <Search
+                      size={15}
+                      style={{
+                        position: 'absolute',
+                        left: '0.65rem',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        color: 'var(--text-muted)',
+                      }}
+                    />
+                    <input
+                      className="input"
+                      style={{paddingLeft: '2rem'}}
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Full-text search across titles, MDX, and slugs..."
+                      enterKeyHint="search"
+                    />
+                  </div>
+                  <select
+                    className="select"
+                    style={{width: 'auto'}}
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value)}
+                  >
+                    <option value="">All Content Types</option>
+                    {contentTypes.map((ct) => (
+                      <option key={ct.id} value={ct.slug}>
+                        {ct.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="select"
+                    style={{width: 'auto'}}
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="published">Published</option>
+                    <option value="pending_approval">Pending Approval</option>
+                    <option value="draft">Draft</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+
+                <div className="toolbar">
+                  <button
+                    type="button"
+                    className={`btn btnSm ${viewMode === 'table' ? 'btnPrimary' : ''}`}
+                    title="Table View"
+                    onClick={() => setViewMode('table')}
+                  >
+                    <TableIcon size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btnSm ${viewMode === 'grid' ? 'btnPrimary' : ''}`}
+                    title="Grid View"
+                    onClick={() => setViewMode('grid')}
+                  >
+                    <LayoutGrid size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btnSm ${viewMode === 'kanban' ? 'btnPrimary' : ''}`}
+                    title="Kanban View"
+                    onClick={() => setViewMode('kanban')}
+                  >
+                    <Columns3 size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {viewMode === 'table' && (
+                <div className="tableWrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Title</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Comments</th>
+                        <th>Updated</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {posts.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} style={{textAlign: 'center', color: 'var(--text-muted)'}}>
+                            No posts match your current filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        posts.map((p) => (
+                          <tr key={p.id}>
+                            <td>
+                              <strong>{p.title}</strong>
+                              <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
+                                /{p.slug}
+                              </div>
+                            </td>
+                            <td>{p.content_type_name}</td>
+                            <td>
+                              <span className={statusBadgeClass(p.status)}>
+                                {p.status.replace('_', ' ')}
+                              </span>
+                            </td>
+                            <td>{p.comments_enabled ? 'Enabled' : 'Disabled'}</td>
+                            <td className="num" style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
+                              {p.updated_at?.slice(0, 10)}
+                            </td>
+                            <td>
+                              <div className="toolbar">
+                                <button
+                                  type="button"
+                                  className="btn btnSm"
+                                  onClick={() => void openPostEditor(p.id)}
+                                >
+                                  <Edit3 size={13} /> Edit
+                                </button>
+                                {(user.role !== 'contributor' || p.author_id === user.id) && (
+                                  <button
+                                    type="button"
+                                    className="btn btnDanger btnSm"
+                                    onClick={() => void handleDeletePost(p.id)}
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {viewMode === 'grid' && (
+                <div className="cardGrid">
+                  {posts.map((p) => (
+                    <div key={p.id} className="panel stack" style={{gap: '0.6rem'}}>
+                      <div className="rowBetween">
+                        <span className={statusBadgeClass(p.status)}>
+                          {p.status.replace('_', ' ')}
+                        </span>
+                        <span style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>
+                          {p.content_type_name}
+                        </span>
+                      </div>
+                      <strong>{p.title}</strong>
+                      <p style={{margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)', flex: 1}}>
+                        {p.excerpt || `/${p.slug}`}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => void openPostEditor(p.id)}
+                      >
+                        <Edit3 size={13} /> Open Editor
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {viewMode === 'kanban' && (
+                <div className="kanbanGrid">
+                  {(['draft', 'pending_approval', 'scheduled', 'published'] as const).map(
+                    (col) => {
+                      const colPosts = posts.filter((p) => p.status === col);
+                      return (
+                        <div key={col} className="kanbanCol">
+                          <div className="rowBetween">
+                            <strong style={{fontSize: '0.85rem', textTransform: 'capitalize'}}>
+                              {col.replace('_', ' ')}
+                            </strong>
+                            <span className="badge badgeDraft num">{colPosts.length}</span>
+                          </div>
+                          {colPosts.map((p) => (
+                            <div key={p.id} className="panel stack" style={{gap: '0.45rem', padding: '0.7rem'}}>
+                              <strong style={{fontSize: '0.86rem'}}>{p.title}</strong>
+                              <span style={{fontSize: '0.76rem', color: 'var(--text-muted)'}}>
+                                {p.content_type_name}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btnSm"
+                                onClick={() => void openPostEditor(p.id)}
+                              >
+                                Edit
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+              )}
+            </div>
+          ) : tab === 'media' ? (
+            <MediaPage user={user} />
+          ) : tab === 'approvals' || tab === 'users' || tab === 'permissions' ? (
+            <GovernancePage
+              user={user}
+              section={tab}
+              onUserUpdated={() => void bootstrapAuth()}
+            />
+          ) : (
+            <OperationsPage
+              user={user}
+              section={tab}
+              contentTypes={contentTypes}
+              onContentTypesChanged={() => void loadContent()}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobileBottomBar" aria-label="Mobile Navigation">
+        <button
+          type="button"
+          className={`mobileTabBtn ${tab === 'content' ? 'mobileTabBtnActive' : ''}`}
+          onClick={() => selectTab('content')}
+        >
+          <FileText size={18} />
+          <span>Docs</span>
+        </button>
+        <button
+          type="button"
+          className={`mobileTabBtn ${tab === 'media' ? 'mobileTabBtnActive' : ''}`}
+          onClick={() => selectTab('media')}
+        >
+          <ImageIcon size={18} />
+          <span>Media</span>
+        </button>
+        <button
+          type="button"
+          className={`mobileTabBtn ${tab === 'schedules' ? 'mobileTabBtnActive' : ''}`}
+          onClick={() => selectTab('schedules')}
+        >
+          <CalendarClock size={18} />
+          <span>Schedule</span>
+        </button>
+        <button
+          type="button"
+          className={`mobileTabBtn ${tab === 'analytics' ? 'mobileTabBtnActive' : ''}`}
+          onClick={() => selectTab('analytics')}
+        >
+          <BarChart3 size={18} />
+          <span>Stats</span>
+        </button>
+        <button
+          type="button"
+          className={`mobileTabBtn ${drawerOpen ? 'mobileTabBtnActive' : ''}`}
+          onClick={() => setDrawerOpen((v) => !v)}
+        >
+          <Menu size={18} />
+          <span>More</span>
+        </button>
+      </nav>
+    </div>
+  );
+}

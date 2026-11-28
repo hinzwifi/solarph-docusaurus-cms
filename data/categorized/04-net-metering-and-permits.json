@@ -1,0 +1,718 @@
+{
+  "category": "04-net-metering-and-permits",
+  "total_matched": 284,
+  "exported_count": 40,
+  "threads": [
+    {
+      "id": "1uoy5v9",
+      "title": "Delikado pala ang mga solar panels - building permit muna bago mag apply ng net metering",
+      "selftext": "",
+      "score": 417,
+      "num_comments": 167,
+      "helpfulness": 751,
+      "created_utc": 1783346345,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 4,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 22,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1u6va2j",
+      "title": "Hello Meralco, sana mabasa nyo to, hindi puro tax, price increase at “pagtugis sa guerilla” ang solution.",
+      "selftext": "The Netherlands just proved that the world has been sitting on a hidden energy revolution — and it has been parked in driveways the entire time. Dutch grid operator TenneT has partnered with major automakers and charging infrastructure providers to deploy vehicle-to-grid technology at national scale — turning every plugged-in electric vehicle into a live, bidirectional battery connected to the country's power grid. Dutch EV owners are now simultaneously keeping their cars charged and stabilizing national electricity demand without pressing a single button.\n\nThe mathematics behind why this is transformative are straightforward. The average car spends roughly 95 percent of its time parked and idle. A modern EV battery holds between 60 and 100 kilowatt-hours of electricity. Multiply that idle capacity across one million vehicles and the Netherlands is sitting on tens of gigawatt-hours of flexible distributed grid storage — already paid for, already deployed, already connected. Grid operators can pull from this storage during peak demand or renewable generation shortfalls, then recharge the vehicles during off-peak hours when electricity is cheapest and cleanest.\n\nEV owners participating in the Dutch program are compensated in real cash for the electricity their cars push back to the grid — in many cases earning enough to offset a significant portion of their annual charging costs entirely. The personal financial incentive perfectly aligns with national grid needs. As EV adoption accelerates globally, the Netherlands has demonstrated something remarkable: the storage infrastructure for the clean energy transition builds itself automatically, every single time someone buys a car.\n\nSource: TenneT / Netherlands Grid Report, 2024\n\n\\#ElectricVehicles #NetherlandsEnergy #VehicleToGrid #CleanEnergy #SmartGrid",
+      "score": 492,
+      "num_comments": 44,
+      "helpfulness": 580,
+      "created_utc": 1781561899,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 8,
+        "04-net-metering-and-permits": 15,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1y72mjk",
+      "title": "Solar Requirements 😡",
+      "selftext": "Libre ang araw pero 29 Documents need bago makapag lagay ng solar",
+      "score": 183,
+      "num_comments": 58,
+      "helpfulness": 299,
+      "created_utc": 1795809775,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 7,
+        "04-net-metering-and-permits": 11,
+        "05-troubleshooting-and-faqs": 6
+      },
+      "top_comments": [
+        {
+          "id": "19tagdvv3bi69",
+          "score": 47,
+          "body": "29 documents? Alam mong lobbied ng Meralco pag ganyan. Who needs 29 fuckin documents to install a solar setup lmao.",
+          "created_utc": 1795821600
+        },
+        {
+          "id": "19tat5j1d1803",
+          "score": 38,
+          "body": "Parang dini-discourage nila mag convert sa renewable energy hahaha mga ganid kasi may share sa local elec. coop. yung mga opisyal na nagpapasa at nag aapprove niyan",
+          "created_utc": 1795838776
+        },
+        {
+          "id": "19tasi6621m0z",
+          "score": 30,
+          "body": "They just want to make sure corruption is continued.",
+          "created_utc": 1795837903
+        },
+        {
+          "id": "19tac3z5rguyo",
+          "score": 30,
+          "body": "This seems counter productive, that is a heck of a lot of paper work",
+          "created_utc": 1795815849
+        },
+        {
+          "id": "19taiqp3eaawy",
+          "score": 16,
+          "body": "it's my house, pati ba naman fixtures ng bahay ko gusto pang magkarun ng red tape",
+          "created_utc": 1795824770
+        }
+      ]
+    },
+    {
+      "id": "1vk07ab",
+      "title": "Meralco “upgraded” our meter",
+      "selftext": "A few months ago, we decided to invest in solar panels and installed a hybrid system. Earlier this week, Meralco personnel came to our house and said they were upgrading our meter. We were hesitant at first because we hadn’t received any prior notice. We also asked if they were upgrading our neighbors’ meters too, but they said only ours, selected at random. We then asked if this was because we’d just had solar panels installed. One of them replied, “hindi nga po namin alam na naka solar kayo eh” which is funny, cause our batteries are sitting right in front of the electric meter!\n\nThey also brought AFP personnel with them. When we asked why, they said people had been so upset with them lately that they feared for their safety and needed protection.\n\nWe’re still confused about the whole thing. We live in a village with hundreds of households, yet we’re the only ones who got this “upgrade”, and it was completely free. Does anyone have any idea what’s going on?",
+      "score": 172,
+      "num_comments": 52,
+      "helpfulness": 276,
+      "created_utc": 1786306851,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 5,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 15,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xp812w",
+      "title": "We went solar. Now what?",
+      "selftext": "Hello!\n\nPara sa mga nag install na ng solar dyan, ano po mga ginagawa nyo after going solar?\n\nExamples, for us, we went solar just last week.\n\n1. Tinatiming na namin mga mabibigat na appliance habang malakas sikat ng araw.\n\n2. Currently looking at net metering. We're looking to apply this month.\n\n3. Ine-electric fan ang inverter 🤣 libre naman yung kuryente habang malakas simat ng araw so why not 🤣. May gumagawa ba ng ganito sa inyo?\n\nAnything else?",
+      "score": 59,
+      "num_comments": 102,
+      "helpfulness": 263,
+      "created_utc": 1793954991,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1szly0r",
+      "title": "Solar with net metering",
+      "selftext": "almost 2 years nadin ang setup ko and ito ang masasabi ko best investment ko so far, nakaka adik din tlga mag upgrade ng solar setuip. a couple of years pa ROI na ko dto at pwede n maglagay ng battery.\n\n  \nCurrent setup\n\n6k Deye hybrid inverter\n\n9kw AE solar panel\n\nWith net metering\n\nNo battery",
+      "score": 130,
+      "num_comments": 61,
+      "helpfulness": 252,
+      "created_utc": 1777523852,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 13,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1stlqpj",
+      "title": "Ang mahal pala talaga ng solar set up😭",
+      "selftext": "Stress nako sa kuryente namin lalot nag babadya na naman tumaas ang singil sa kuryente kanina lang nag tingen tingen ako ng solar jusq ang mahal pala talaga hindi ko naman kaya i credit dahil baka naman mabaon ako huhuhuhu need pala talaga mag labas ng malaking capital jan\n\nPlanning ko nalang bumili ng electric fans na solar and light eh kahit papaano naman mabawasan ang konsumo kaso problema ko pa pala ang ref at rice cooker HAHAHAHAH",
+      "score": 125,
+      "num_comments": 50,
+      "helpfulness": 225,
+      "created_utc": 1776957435,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 2,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t538rm",
+      "title": "Meralco Passing their problems to average people again. Their solution: more bureaucracy",
+      "selftext": "Meralco cited 2 specific reason why the need for tighter regulations and why they shouldn’t be applied to us regular consumers\n\n \n\n1) Large commercial establishments  power output exceed the net metering program.\n\n  \\-This should be Meralco's problem. Those establishment are the ones violated their  net metering applications.  If they exceed the capacity stated in their submitted documentations.  Internal procedures already exist and penalties for applicants who violated.\n\n \n\n2) Back feeding  power .This where power goes out from your house. Under this category, Meralco cities 2 reasons why unregulated solar sys is  unsafe\n\n  A) Unintended consequences-like feeding back the Meralco's  system with \"bad\" power that may result  to added harmonic distortions, noise, incompatible frequencies, imbalance and adds more unpredictability to the overall load in the system.\n\n   B) Unsafe for linesmen. During power outage and linesmen working might get electrocuted.\n\n Though these reason 2A and 2B are real and serious. These regulation through permits wont fix those problems, things might get even worse due to bureaucracy would only add illusion of safety.\n\n  2A and 2B is all about the solar inverter alone and not the entire system. Its not the solar panel, its not the wiring, its not the battery (if used). Its the solar inverter thats produces the useable power and voltages. It also produces the potential harm cited in 2A and 2B.\n\n \n\n  If they want to regulate something, solar inverter is the one they should target. Meralco only partially mentioned that some manufacturers already complied with international standards. Many and most inverters available today for solar setup have harmonic distortions compliant with tolerances set by international/electrical standards and codes. They also have anti islanding features that automatically cuts \"export\" of power when theres power outage. Some inverters also have additional optional CT sensors that limit the inverters power output not to exceed the demand. Both of these standards already solve 2A and 2B.\n\n \n\n  Meralco would rather regulate the thousands or potentially millions of solar power users than the handful of inverter manufacturers. Though inverters should be the one thats needs regulations,  im still against this move because\n\n  1) As stated, they already complied, using international standards\n\n  2) Its difficult to enforce, too coercive and over reaching.\n\n  since its not that difficult (even accidentally) to parallel 220V to the system. This isnt about the setup, not about off grid, hybrid or grid tie. Any equipment that could produce that 220V 60hz sine wave are capable and can be injected to the system. \n\n  Examples are: All power inverters (not solar inverters), Gas/diesel Generators (conventional or inverters) and power stations like Jackery, Ecoflow, Bluetti etc. Should all users of them need permit? Why target solar users?\n\n \n\nMeralco should mind their own business. This is inline with the principle \"Bago mag contador: sa Meralco yan, Pagkatapos ng contador sa subscriber yan\". Even MWSS follow this principle. Anything thats flows out of their meter, thats Meralco's problem. Unless theres some export requirements/regulation. \n\nWhat Meralco should do in my opinion to settle this problem is to regulate themselves. This is the only way to solve those problems they themselves stated.\n\n1) Meralco should change all their standard/default meters that blocks outgoing power. This is the ABSOLUTE,ONLY and LEGAL way to ENSURE to avoid those problems stated in 2A and 2B. No equipment compliant or otherwise can pass through this.    \n\n2) For those who applied for netmetering, Enforce the contract/polices strictly. Those who exceed must be penalized. Change internal policies if necessary.\n\n Those two things i mentioned solutions are effective and from the start Meralco's duty and responsibility as part of their maintenance and upkeep and net metring program. NO REGULATION/PERMIT REQUIRED.",
+      "score": 139,
+      "num_comments": 33,
+      "helpfulness": 205,
+      "created_utc": 1778043815,
+      "category_scores": {
+        "01-start-here": 16,
+        "02-hardware-pickers": 13,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 6
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vjew6n",
+      "title": "Tag-ulan na. Kamusta solar ninyo?",
+      "selftext": "Let's hear it from those na may maraming batteries at saka sa mga merong net metering. Alin ang mas sulit? Enough ba yung net metering credits na naipon para ma offset yung daily/weekly consumption nyo? How about the batteries. I know some na todo invest sa maraming batteries. Kamusta po? Tumatagal ba nang weeks?",
+      "score": 72,
+      "num_comments": 36,
+      "helpfulness": 144,
+      "created_utc": 1786245453,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t57tr4",
+      "title": "Net Metering Provisions, bawal na daw zero billing?",
+      "selftext": "Hi. Dito sa area ko at San Fernando, Pampanga. Electric company namin si SFELAPCO. Yuny inaallow lang daw nila na setup for net metering is 80% ng monthly average mo. Kung 10k a month, 9KW inverter lang ang allowed na maiinstall para approve sa net metering application. So lalabas na nasa 2k per month. \n\nKamusta sa area ninyo? Ganun din ba?",
+      "score": 58,
+      "num_comments": 34,
+      "helpfulness": 126,
+      "created_utc": 1778059745,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1sxsof3",
+      "title": "Ok po ba pricing nito?",
+      "selftext": "Good deal na ba? Pwede na ba namin i-go? Net metering not included. Salamat po sa mga sasagot.",
+      "score": 16,
+      "num_comments": 51,
+      "helpfulness": 118,
+      "created_utc": 1777355638,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1sta6po",
+      "title": "Installer discouraging net metering",
+      "selftext": "Hi everyone, medyo confused lang and hoping to get some honest advice.\n\nWe recently installed a 16kW solar system (hybrid/off-grid with battery) at our family home here in the Philippines. Prior to installation, nagkaroon naman kami ng consultation and sizing discussion.\n\nCurrent situation:\n\n\\- By before 12nn, puno na agad system namin\n\n\\- Battery hits 100%\n\n\\- Solar production gets limited (parang sayang talaga)\n\nDaily usage:\n\n\\- Mostly parents and nephews lang nasa bahay\n\n\\- We have 6 AC total (2 AC ginagamit during the day, 3 AC ginagamit at night)\n\n\\- I only go there weekends for a visit\n\n\\- I charge my BEV once a week during my weekend stay\n\nSo parang ang nangyayari, ang daming excess solar during the day na hindi nagagamit.\n\nI asked our installer about net metering, pero ito yung sinabi niya:\n\n“No need for net meter”\n\n\\- Estimated bill daw namin: ₱300–₱1k/month\n\n\\- Net metering would cost around ₱130k+\n\n\\- ₱1,700 per panel daw\n\n\\- Additional work (service entrance, pipes, etc.)\n\n\\- Paperwork / “red tape” (CFEI, city hall, etc.)\n\n\\- Ending: sabi niya “sayang lang”\n\nNow I’m honestly confused. On one hand:\n\n\\- Mababa na bill namin\n\n\\- May upfront cost net metering\n\nBut on the other hand:\n\n\\- Parang sayang yung solar production daily\n\n\\- System seems oversized vs daytime usage kahit may ACs\n\nQuestions ko:\n\n\\- Tama ba na hindi worth it ang net metering in this case?\n\n\\- - ₱130k for net metering — normal ba ‘to or overpriced?\n\nWhy would an installer discourage it?",
+      "score": 21,
+      "num_comments": 44,
+      "helpfulness": 109,
+      "created_utc": 1776923865,
+      "category_scores": {
+        "01-start-here": 12,
+        "02-hardware-pickers": 5,
+        "03-costs-and-installers": 16,
+        "04-net-metering-and-permits": 23,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vwffkj",
+      "title": "Zero Meralco Bill",
+      "selftext": "2nd month in a row, kahit maulan.\n\n15.84 kwp, grid-tied with net metering.",
+      "score": 69,
+      "num_comments": 17,
+      "helpfulness": 103,
+      "created_utc": 1787510894,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s32lez",
+      "title": "House is exporting power to the grid but we have no net-metering yet",
+      "selftext": "Hi. May naka-experience na ba sa inyo ng ganito? Wala pa kaming net-metering. Ano kaya ang problem?",
+      "score": 19,
+      "num_comments": 41,
+      "helpfulness": 101,
+      "created_utc": 1774418470,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t659ts",
+      "title": "Given the current statement of Meralco, is it still okay to proceed with Solar installation?",
+      "selftext": "Hindi ba nila haharangin or papapahirapan mga nagaapky, or worse baka ihold nila ang pagprocess ng mga net metering? Im just overthinking, but what do u guys think? Been looking for a supplier, medyo naghoholdback lang ako sa recent stand ng meralco :(",
+      "score": 27,
+      "num_comments": 37,
+      "helpfulness": 101,
+      "created_utc": 1778145685,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1u2ogly",
+      "title": "Net Metering - Antipolo LGU 300k",
+      "selftext": "Kakagaling ko lang sa Antipolo LGU, accdg to engineering office, baka abutin daw ako ng 250k - 300k all in all for application of net metering . \n\nSa mga naka pag apply sa Antipolo umabot ba talaga kayo ng ganun kalaki?\n\nThanks",
+      "score": 28,
+      "num_comments": 33,
+      "helpfulness": 94,
+      "created_utc": 1781150733,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 33,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1uqnup0",
+      "title": "Is it just me? Frustrations in looking for a solar vendor",
+      "selftext": "I am planning to install solar in my home, and i'm becoming frustrated. Every company i talk to usually concerns themselves only with installation. Since i dont have any technical background, i dont want to concern myself with all the different items to do. I want a single provider that covers the entire lifecycle, such as:\n\n1. Design : create and implement structural / electrical plans and handle the net metering paperwork\n\n2. Installation\n\n3. Monitoring : performance monitoring and physical maintenance (cleaning of the panels, checkup of the equipment, connections, etc), replacement of equipment\n\n4. Disposal : removal of obsolete hardware at the end of the usable period\n\n​Right now, the industry expects homeowners to do this all themselves.\n\n​Has anyone actually found a local company that offers a 100% complete package from day one to decommissioning? Who did you use?",
+      "score": 7,
+      "num_comments": 43,
+      "helpfulness": 93,
+      "created_utc": 1783503609,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 2,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v1c8le",
+      "title": "Marikina engineering dept requesting permit for our solar setup",
+      "selftext": "We have a hybrid solar setup since the start of the yr and we dont plan to have net metering, this morning engineering dept asking us to apply for a permit.  \nAnyone here from marikina have the same experience?",
+      "score": 40,
+      "num_comments": 26,
+      "helpfulness": 92,
+      "created_utc": 1784524572,
+      "category_scores": {
+        "01-start-here": 6,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 21,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xtf3f4",
+      "title": "Net Metering Application, bakit sobrang tagal?",
+      "selftext": "Net Metering Application, bakit sobrang tagal? Mag 4 months na, wala pa din progress. Kay installer namin pinalakad. \n\nKamusta mga application nyo? Since announcement ni BBM na pabilisin ang process, lalong bumagal.",
+      "score": 11,
+      "num_comments": 40,
+      "helpfulness": 91,
+      "created_utc": 1794395426,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tlzi20",
+      "title": "Net metering or add another battery?",
+      "selftext": "Hi! Question lng po if anong best option if magpapa net metering namin yung solar or add nlng po ng battery. Kasi po mga bandang tanghali full na po yung battery. 6kw hybrid setup yung currently set up namin. Tia",
+      "score": 12,
+      "num_comments": 36,
+      "helpfulness": 84,
+      "created_utc": 1779589894,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 9,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1t78akk",
+      "title": "Meralco’s residential rate has increased 72% from 2021 to 2026",
+      "selftext": "Meralco’s residential rate has increased 72% from 2021 to 2026 — even with the same household energy use.  \n\nUsing the verified ERC data, the 2031 projection (₱24.60/kWh) is based on a 10% CAGR, matching the post‑pandemic acceleration trend.  \n\nThis isn’t about higher consumption — it’s about rate inflation becoming structural.  \n\nFull dataset and methodology here: https://www.pinas.solar/solar-guides/meralco-rate-history/",
+      "score": 33,
+      "num_comments": 25,
+      "helpfulness": 83,
+      "created_utc": 1778247621,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 5,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1syqujm",
+      "title": "Our Meralco Bill after installing Solar setup",
+      "selftext": "https://preview.redd.it/gevtfkneq2yg1.jpg?width=970&format=pjpg&auto=webp&s=31e1d67b31a312e6b3f706b9393398e735598f45\n\nWe are also working on getting Net metering and an additional battery to go full off-grid  \n\n\nIf you guys are looking for solar, also, these guys are highly recommended and affordable- [https://kentsolarsolutions.com/](https://kentsolarsolutions.com/)\n\nOur Setup - 10Kw with 16 620W panels.\n\nhttps://preview.redd.it/9ge26d57r2yg1.jpg?width=1320&format=pjpg&auto=webp&s=e8ccdaa868324f8ef3c6c2843903316d098a59fd",
+      "score": 18,
+      "num_comments": 32,
+      "helpfulness": 82,
+      "created_utc": 1777444724,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 5,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tv92y0",
+      "title": "First Billing",
+      "selftext": "Got our first bill, with solar setup & net metering in full effect for a month. Pwede na to. Praying for more sun para ma experience naman namin ang zero billing.",
+      "score": 52,
+      "num_comments": 15,
+      "helpfulness": 82,
+      "created_utc": 1780445922,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1scv62l",
+      "title": "Net Metering",
+      "selftext": "Hello po,\n\nAsk ko lang po how much nagastos nyo sa net metering at gaano katagal.\n\nSalamat sa sasagot,",
+      "score": 5,
+      "num_comments": 38,
+      "helpfulness": 81,
+      "created_utc": 1775366401,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s30tuf",
+      "title": "Is net metering worth it for our planned home system?",
+      "selftext": "hi. our family plans to have a hybrid solar system at home with the following specs above. I've read from sites google na di worth it ang net metering because may battery kami, as well as half price per kwh lang ang mace credit sa bill namin. i live in the Davao region, fyi.",
+      "score": 11,
+      "num_comments": 33,
+      "helpfulness": 77,
+      "created_utc": 1774412610,
+      "category_scores": {
+        "01-start-here": 8,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 20,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tm3ce6",
+      "title": "HOW SOLAR REALLY WORKS PART 2",
+      "selftext": "https://preview.redd.it/pl5eo93sh03h1.png?width=1202&format=png&auto=webp&s=6eb3a0f30194df7e5c34ed2c8241646c7674256e\n\nIf you haven’t read Part 1 yet, here’s the link.  \n[HOW SOLAR REALLY WORKS PART 1](https://www.reddit.com/r/SolarPH/comments/1tk65qb/how_solar_really_works_part_1/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&utm_term=1&utm_content=share_button)\n\nHi, Electrical Engineer here working in the solar industry. Just wanted to give a quick and simple explanation on how solar really works and clear up some common misconceptions about solar systems. \n\n**1. Why does my inverter still draw power from the grid even with solar?**  \n  \nMost hybrid inverters still draw a small amount of power from the grid even with solar because they need it for synchronization, monitoring, CT sensing, and stable operation, especially when loads suddenly change faster than the inverter can respond.\n\nhttps://preview.redd.it/3ksuorudk03h1.png?width=880&format=png&auto=webp&s=40f59d16c235dd869e5c4c1ab1661eab280b1bbc\n\n**2. What happens to solar during a brownout?**\n\nDuring a brownout, a grid tied solar system normally shuts down for safety unless it’s a hybrid or off grid setup. In hybrid systems, solar can still run but only if there is a battery or backup mode active to act as the voltage reference and keep the inverter stable.  \n  \n**3. Will the system still generate or harvest solar power if a power interruption happens during daytime?**\n\nYes, it can still harvest during daytime power interruptions, but only if it’s a hybrid or off grid system with battery backup since the inverter needs a stable voltage reference to keep operating. In that case, the solar will continue producing and supplying loads or charging the battery even while the grid is down. But for a pure grid tie system, it will shut down automatically during outages for safety, even if there is strong sunlight.\n\n**4. What is zero export**\n\nZero export is a setting where the inverter prevents any excess solar energy from flowing back to the grid by continuously adjusting its output to match your home’s real time consumption. Instead of sending extra power to the grid, it will “throttle” or limit solar production, so everything is used within the house only. This is usually used when net metering is not allowed or not applied, or when the utility requires no reverse power flow at the meter.\n\n**5. Why do we need to enable anti export**\n\nWe enable anti export to prevent excess solar power from flowing back to the grid, especially if the utility doesn’t allow reverse power flow or if net metering is not installed. It also helps avoid issues like meter errors, penalties, or tripping protection devices, and keeps all generated energy consumed within the home instead of exporting it. In some cases, if the system is not properly registered with Meralco, reverse flow can even be read as consumption by the meter, which is another reason anti export is important.\n\n**6. What is the difference between home load and grid load? Some people get confused on where to connect their appliances. Can my inverter actually support my home load?**\n\nYes, this is where a lot of confusion comes in because different inverter brands label things differently, but the concept is basically the same. What one brand calls “Load” might be the backup output, another might label it as “EPS,” “Backup,” or “Critical Load,” while the real “Home Loads” are usually just everything connected on the main distribution panel from the grid side, so you really have to follow the wiring diagram and not just the label on the inverter manual because the function is what matters, not the naming. \n\n**For DEYE** \n\nLoad refers to back up load while grid refers the load you're not supplying during power outages\n\nhttps://preview.redd.it/mwha9zquq03h1.png?width=372&format=png&auto=webp&s=80868dbfc55589248142d5d33eb2c152e8b065b4\n\n**For Solis**\n\nBack up refers to back up load while grid refers the load you're not supplying during power outages\n\nhttps://preview.redd.it/tdkzwainr03h1.png?width=863&format=png&auto=webp&s=653cf0a957fe737f251072cdd47761ae74e7f0f5\n\n**For Huawei** \n\nFor Huawei, the backup function is handled through SmartGuard or a Backup Box, so it needs additional accessories to enable backup power. The “Grid” side is the utility connection, while the backup load is supplied only through the SmartGuard system to selected circuits.\n\nhttps://preview.redd.it/rk9ftk7cs03h1.png?width=567&format=png&auto=webp&s=bcfb5496af1909047cb97b36b852424837d3028a\n\nLet's now focus on DEYE since most of you uses DEYE inverters  \n  \n**7. Will my inverter still be able to supply power if my load exceeds its capacity?**\n\n* Grid available the inverter will still supply part of the load up to its rated capacity, and the excess demand is automatically taken from the grid. So, your appliances will continue running, but the grid will “assist” the inverter.\n* During power interruption the inverter can only supply up to its own ra...",
+      "score": 53,
+      "num_comments": 11,
+      "helpfulness": 75,
+      "created_utc": 1779601356,
+      "category_scores": {
+        "01-start-here": 15,
+        "02-hardware-pickers": 13,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 7
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1qdyxn5",
+      "title": "Required ba talaga mag apply ng net metering or pwede na to be follow na lang?",
+      "selftext": "Hello, mag ask lng ako ng assistance. Nag apply kme for 6kw hybrid set up. For installation na ngayong Jan 30, 2026. \n\n- Ask ko lng kung requires ba talaga mag apply ng net metering.\n- May penalty ba kapag late na nag apply. Reason is nag all in kme sa solar system at magiipon palang pang gastos sa net metering.\n- Magkano at ilang months po inaabot ng process (san fernando pampanga)\n- Mas ok ba magpalakad ng papers or mas ok na kami na lng lumakad?. To save money.\n\nThanks po",
+      "score": 4,
+      "num_comments": 35,
+      "helpfulness": 74,
+      "created_utc": 1768518344,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1v38ns9",
+      "title": "500k for 5Kwh",
+      "selftext": "Context: i personally had no input or knowledge on availing of the services of this installer. Nagulat lang ako they were already installing the system\n\nDetails about the contract, current processes i believe are being gatekept by my dad. Why? i honestly dont know. Thats why I dont have a wide scope of the project only snippets of vague information he does give me. He wont even give me the credentials for the monitoring app. \n\nInstaller: PHILERGY German Solar\n\nCost: 500k\n\nSystem: 5kwh NO battery\n\nOur details:\n\n* NCR\n* Avg Consumption: 1.4k kwh\n* Bill when we got the system was avg around 15k/mo. \n* Bill now avg 20k\n\n**Quick story time**\n\nAround 10 months ago nagpainstall dad ko ng system. After months seeing no change na frsutrate kami ni mom ko only then we were informed by my dad na kailangan pala net meetering. \n\nAfter months of repeatedly telling my dad to followup with the installer regarding the application, only this April ni refer kami ng install to 3rd party contractor who will process the application for another 60k. The amount was later brought down to 45k kasi dad ko na daw maglalakad ng papers sa LGU. Unware of the details of the contract, i questioned bakit hindi pa to included sa 500k, to add their website expressly states that they will help you in the net metering application/process, tapos ngayon binato kami sa 3rd party. \n\nSo as of now, sobrang kupad ng installer in providing the necessary engineering plans requiring multiple trips to the LGU.\n\nI guess my only question. did we get fvcked? \n\napologies for the lengthy post",
+      "score": 10,
+      "num_comments": 32,
+      "helpfulness": 74,
+      "created_utc": 1784704218,
+      "category_scores": {
+        "01-start-here": 4,
+        "02-hardware-pickers": 9,
+        "03-costs-and-installers": 8,
+        "04-net-metering-and-permits": 11,
+        "05-troubleshooting-and-faqs": 3
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xtao7s",
+      "title": "Is this Meralco net metering processing offer legit and realistic, or should I be concerned?",
+      "selftext": "Hi everyone!\n\nI recently received an offer from a third-party service provider to handle our solar net metering application with Meralco for ₱35,000.\n\nBefore signing anything or making a downpayment, I want to check whether this is actually a legitimate and realistic offer, especially from people who have already gone through the process.\n\nHere's what they're offering:\n\n* Net metering application processing\n* Preparation and submission of documents\n* Electrical design\n* PEE coordination for signed and sealed documents\n* Coordination with Meralco and the LGU\n* Permit processing and follow-ups\n\nTotal fee: ₱35,000\n\nPayment schedule:\n\n* 40% (₱14,000) – Start of documentation and application filing\n* 40% (₱14,000) – Upon release of the Yellow Card\n* 20% (₱7,000) – After successful meter replacement and commissioning test\n\nEstimated processing time: 3–6 months\n\nThe contract also states that the provider only acts as a facilitator and that approval depends on Meralco.\n\nWhat I'd like to know:\n\n1. Is this a legitimate type of service that third-party providers normally offer for Meralco net metering?\n2. Is ₱35,000 a realistic price for everything listed, or does it sound suspiciously cheap or expensive?\n3. Is the promised 3–6 month timeline realistic based on actual experience?\n4. Are the payment milestones normal for this type of service?\n5. What should I verify to make sure the provider is legitimate and capable of completing the process?\n6. Are there any red flags in the scope of work or payment terms?\n\nI'm not necessarily looking for the cheapest option. I'm willing to pay someone to handle the paperwork and coordination, but I want to make sure the offer is credible and that I'm not risking ₱14,000 upfront for something that might never get completed.\n\nIf anyone here has successfully gone through Meralco net metering, either DIY or through a third-party processor, I'd really appreciate your experience.\n\nThank you!",
+      "score": 8,
+      "num_comments": 33,
+      "helpfulness": 74,
+      "created_utc": 1794378832,
+      "category_scores": {
+        "01-start-here": 3,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 8,
+        "04-net-metering-and-permits": 27,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1x9t5w4",
+      "title": "paano masulit ang solar?",
+      "selftext": "naginvest ako ng solar para sa cafe and accommodation pero dito din ako nakatira, ano ang ways para masulit ko itong solar habang hinihintay ko na makapag net metering kami? may 4 batteries ako pero 9pm palang ubos na 🤣😭",
+      "score": 15,
+      "num_comments": 26,
+      "helpfulness": 67,
+      "created_utc": 1792405398,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 3,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 6,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1ttkkhb",
+      "title": "Net metering vs Battery setup",
+      "selftext": "Nakita ko itong article ni Philergy mas ok daw net metering kaysa sa battery since in the long run daw mas mura. For me parang di naman parang totoo but I'm still inquiring from other companies and their pricing. Any experience with Philergy? Ok ba sila or hindi? I'm only considering them kasi may installment promo sila with BPI. Any input is appreciated thanks. \n\nIto yung link sa article kung gusto nyo rin basahin. https://www.philergy.com/post/solar-battery-philippines",
+      "score": 7,
+      "num_comments": 28,
+      "helpfulness": 63,
+      "created_utc": 1780297969,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 9,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xy4ux7",
+      "title": "Net metering complaint to DOE?",
+      "selftext": "Meron na ba dito may experience pagdating sa pagcomplain sa DOE with their net metering applications?\n\nAccording kasi sa kanila, \"The Department of Energy (DOE) has ordered distribution utilities (DUs), electric cooperatives (ECs), and local government units (LGUs) nationwide to fast-track all net metering applications, requiring full processing within 10 working days for DUs and ECs, and three working days for LGU approvals.\" Sa lahat sa atin dito, wala naman nakakaexperience ng ganyan kabilis. Kasi inuuna ng meralco at LGU yung mga nagbabayad \"for legwork\", or in other words, nagbibigay padulas. Hindi ko rin maintindihan e, mga pilipinong galit sa korapsyon, pero corrupt din naman pala sa simpleng gawain. \n\nMeron na ba nakapagreklamo sa DOE? Or ano ba nagawa niyo to fast track your net metering application?\n\nPS.\n\nWag na magcomment kung dedepensa lang sa pagbibigay padulas para mapabilis ang gawa.",
+      "score": 9,
+      "num_comments": 27,
+      "helpfulness": 63,
+      "created_utc": 1794871986,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 23,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vrmqsz",
+      "title": "Net Metering Journey",
+      "selftext": "Prior to solar, we only consume less than 300kwh. Despite that we still decided to have PV system installed. Our house is already build with good roofing. Naka-abang na talaga in case we finally decided to have PV installed. Our house is located in a good location - south facing and no shading. Our initial plan was to go hybrid inverter with no battery and apply for net metering but we ultimately decided to go battery first. Having a battery is nice especially during brownouts. Ang liwanag ng bahay namin during brownouts and we do not have to worry about init at mga appliances na masira. Now, we decided to have 5 inverter aircon para masulit solar. Though di naman kami mahilig talaga mag-aircon. Umaga lang pag ma-araw or mga bata lang gumagamit pag gabi. Now our consumption is around 600-800kwh. Sobrang tipid ng konsumo ng aircon namin. We can open 3 aircon even 4 from 9PM until nagccharge na ulit battery and we still have 30% -40% left in the morning.\n\nAnyway, after 2 months we finally decided to apply for net metering dahil rainy season na rin. Why? This is our future proofing and lifetime and net metering. Kahit wala na siguro kaming battery mag zero bill pa rin kami. We applied for CFEI. Kudos sa LGU namin dahil within 3 days nakuha namin CFEI. A day after submission ng electrical plan and electrical permit nagconduct na sila ng inspection. And they were very thorough buti na lang maayos ang electrical plan namin. We submitted sa DU Letter of Intent, CFEI, electrical plan, electrical permit and application form. Yan lang requirements dito sa amin. After 2 weeks nainspect kami and no findings were found. Pinabili lang kami ng meter base for the new meter and to sign and submit the Net Metering Agreement. We decided not to have a REC meter since ang layo ng electrical post namin sa main distribution panel. Honestly, this process could have been much faster kaso ang customer service/admin ng DU namin walang ginagawa and di alam ang process. After a week, nakabit na bi-directional meter namin and we are now exporting. Sobrang satisfying na may credits kami to use during rainy days lalo na ngayon plus battery during brownout.\n\nIn terms of cost, sa LGU 500 lang binayaran namin and sa DU wala kaming binayaran except for the meter base from electrical supply store namin binili. Sa ERC naman P1,500 lang. Total 5,000 lang. May nagoffer samin na maglakad ng net metering for P50,000, buti na lang I said no. Biruin mo yan from P5,000 to P50,000. The electrical plans pala galing na sa installer mismo. Kaya no additional cost na. Kung kaya nyo lakarin kayo na lang maglakad daming taga lakad dyan na sobrang over priced ng singil.",
+      "score": 22,
+      "num_comments": 20,
+      "helpfulness": 62,
+      "created_utc": 1787053281,
+      "category_scores": {
+        "01-start-here": 7,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 8,
+        "04-net-metering-and-permits": 32,
+        "05-troubleshooting-and-faqs": 5
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1u4lq8v",
+      "title": "Net Metering or battery?",
+      "selftext": "What's your opinion on net metering vs battery? Some installers are not advocates of net metering for the following reasons:\n\n\\- LGU requirements\n\n\\- Sells at half the  buying price\n\n&#x200B;\n\nI already have two 16kw batteries but I am unable to maximize my setup due day consumption being low. Should I do net metering or just add a new battery? At morning my battery is still at 28%. I am aiming for zero bill.",
+      "score": 11,
+      "num_comments": 24,
+      "helpfulness": 59,
+      "created_utc": 1781340266,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 9,
+        "03-costs-and-installers": 4,
+        "04-net-metering-and-permits": 23,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1s0ga7u",
+      "title": "Why did you not enroll for net metering? My solar installer is discouraging me to enroll my setup for net metering. He claims that I'll be \"loosing\" my harvest.",
+      "selftext": "Not an expert here. My current upgraded setup is 27 panels with 16kw harvest capacity, 16kwh inverter, and 45 kwh batteries. \n\nAlso bought an EV with 75kwh battery with a 7.5kwh wall charger (awaiting delivery).\n\nWithout the car yet, we end up with 55-60% state of charge (24-27 kwh left) after a night of sleep. Our batteries are fully charged by 12nn.\n\nI told my installer to apply for Meralco net metering. \n\nThey discouraged us from going for net metering because allegedly, Meralco would zap all of our harvest (even the one from the batteries?) so there is less juice left by the time I get home at night to charge my EV. Even with net metering in place, I end up paying for more since Meralco only buys P5-6 per kwh. My system just draws 0.2kwh of power from the grid as a result. \n\nIs there a truth to his claim or am I missing something here?",
+      "score": 8,
+      "num_comments": 25,
+      "helpfulness": 58,
+      "created_utc": 1774167934,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 8,
+        "03-costs-and-installers": 12,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1u4pwcn",
+      "title": "ERC Case Against Meralco",
+      "selftext": "Good day, Reddit,\n\nI am currently in the adjudication process in ERC against Meralco, I am currently representing myself as I decided not to get a lawyer due to financial concerns.\n\nI have already submitted all the affidavits and evidence and already had the verified complaint reference and I was advised by ERC to way for 45 days on their decision.\n\nAre there anyone here who won against Meralco on this process? or against any other utility? as this has been running for almost 5 months now and I am already angry and drained.\n\nAny insights or advise would be highly appreciated.",
+      "score": 30,
+      "num_comments": 14,
+      "helpfulness": 58,
+      "created_utc": 1781354266,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 20,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1wunt7d",
+      "title": "Highest export rate so far",
+      "selftext": "I am in my 6th year of having a net meter and Meralco has given the highest export rate credit this billing cycle at 64.5% of the import rate. The lifetime average is 53.3%",
+      "score": 19,
+      "num_comments": 18,
+      "helpfulness": 55,
+      "created_utc": 1790821624,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 12,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1vtlr46",
+      "title": "My first Net Metering bill",
+      "selftext": "Hay ang sarap pala sa feeling na di ka na kabado kada dadating yung electric bill mo. Sarap din sa feeling na di mo kelangan tipidin pag gamit at comfortable mga kamag anak mo sa bahay. Some people compute kung kelan mag ROI solar nila but for me, yung anxiety ko na nawala kada dadating bill ko and my children can use the aircon anytime without me worrying sa pag lobo ng bill is my Return on Investment. Solar is so life changing❤️",
+      "score": 37,
+      "num_comments": 8,
+      "helpfulness": 53,
+      "created_utc": 1787237687,
+      "category_scores": {
+        "01-start-here": 2,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 3,
+        "04-net-metering-and-permits": 12,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1xtewl1",
+      "title": "Net Metering - magkano sa inyo?",
+      "selftext": "We've tried to check the net metering application process for our system.\n\nTotal estimate is around P65,000\n\nIs this reasonable?\n\nThis is a system for our house, so residential. Wala kaming building permit, wala ring certificate of occupancy. For the P65,000, all in na raw yun. Makakatanggap na lang kami ng CFEI and ikakabit na lang ng DU yung bidirectional meter.\n\n  \nIs this even worth it if we only estimate our excess harvest per sunny day (hindi pa kasama rainy days) at around 7-9kwh.\n\n  \nAny thoughts? Magkano inabot sa inyo?",
+      "score": 7,
+      "num_comments": 23,
+      "helpfulness": 53,
+      "created_utc": 1794394781,
+      "category_scores": {
+        "01-start-here": 1,
+        "02-hardware-pickers": 0,
+        "03-costs-and-installers": 12,
+        "04-net-metering-and-permits": 32,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    },
+    {
+      "id": "1tfpyin",
+      "title": "Zero billing without net metering?",
+      "selftext": "Is it possible to achieve zero billing without net metering? How to do it? Some claims that you need at least 3 high capacity batteries and at least 10kw of inverter.",
+      "score": 8,
+      "num_comments": 22,
+      "helpfulness": 52,
+      "created_utc": 1779025452,
+      "category_scores": {
+        "01-start-here": 0,
+        "02-hardware-pickers": 6,
+        "03-costs-and-installers": 0,
+        "04-net-metering-and-permits": 18,
+        "05-troubleshooting-and-faqs": 0
+      },
+      "top_comments": []
+    }
+  ]
+}

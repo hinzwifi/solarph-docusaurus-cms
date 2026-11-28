@@ -1,0 +1,32 @@
+{
+  "total_posts": 4010,
+  "total_comments": 300,
+  "uncategorized_posts": 540,
+  "categories": {
+    "01-start-here": {
+      "total_matched": 501,
+      "exported_count": 40,
+      "top_helpfulness": 980
+    },
+    "02-hardware-pickers": {
+      "total_matched": 1250,
+      "exported_count": 40,
+      "top_helpfulness": 1658
+    },
+    "03-costs-and-installers": {
+      "total_matched": 1198,
+      "exported_count": 40,
+      "top_helpfulness": 842
+    },
+    "04-net-metering-and-permits": {
+      "total_matched": 284,
+      "exported_count": 40,
+      "top_helpfulness": 751
+    },
+    "05-troubleshooting-and-faqs": {
+      "total_matched": 237,
+      "exported_count": 40,
+      "top_helpfulness": 3584
+    }
+  }
+}
