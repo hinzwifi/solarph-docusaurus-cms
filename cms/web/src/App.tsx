@@ -90,6 +90,7 @@ export default function App() {
   const [pendingCount, setPendingCount] = useState(0);
   const [docsBuilding, setDocsBuilding] = useState(false);
   const [docsBuildError, setDocsBuildError] = useState<string | null>(null);
+  const [showBuildError, setShowBuildError] = useState(true);
 
   useEffect(() => {
     if (!user) return;
@@ -442,9 +443,13 @@ export default function App() {
             {docsBuilding ? (
               <span className="badge badgeScheduled">Rebuilding docs...</span>
             ) : docsBuildError ? (
-              <span className="badge badgeRejected" title={docsBuildError}>
-                Build error
-              </span>
+              <button
+                type="button"
+                className="btn btnDanger btnSm"
+                onClick={() => setShowBuildError((v) => !v)}
+              >
+                Build Error ({showBuildError ? 'Hide' : 'Show'})
+              </button>
             ) : null}
             {user.role !== 'contributor' && (
               <button
@@ -483,6 +488,48 @@ export default function App() {
         </header>
 
         <main className="contentContainer">
+          {docsBuildError && showBuildError && (
+            <div className="alertError stack" style={{marginBottom: '1rem'}}>
+              <div className="rowBetween">
+                <strong>Docusaurus Rebuild Error</strong>
+                <div className="toolbar">
+                  {user.role !== 'contributor' && (
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={async () => {
+                        setDocsBuilding(true);
+                        await api.rebuildDocusaurus();
+                      }}
+                    >
+                      Retry Rebuild
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btnSm"
+                    onClick={() => setShowBuildError(false)}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+              <pre
+                style={{
+                  margin: 0,
+                  padding: '0.65rem',
+                  borderRadius: '6px',
+                  background: 'rgba(0,0,0,0.08)',
+                  overflowX: 'auto',
+                  fontSize: '0.78rem',
+                  maxHeight: '220px',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {docsBuildError}
+              </pre>
+            </div>
+          )}
           {tab === 'content' && editingPost !== null ? (
             <VisualEditor
               post={editingPost === 'new' ? null : editingPost}

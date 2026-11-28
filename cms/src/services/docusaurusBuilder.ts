@@ -65,9 +65,12 @@ export class DocusaurusBuilder {
     });
     this.activeChild = child;
 
-    let stderrBuf = '';
+    let outputBuf = '';
+    child.stdout?.on('data', (chunk: Buffer) => {
+      outputBuf = (outputBuf + chunk.toString()).slice(-2500);
+    });
     child.stderr?.on('data', (chunk: Buffer) => {
-      stderrBuf = (stderrBuf + chunk.toString()).slice(-1200);
+      outputBuf = (outputBuf + chunk.toString()).slice(-2500);
     });
 
     child.on('error', (err) => {
@@ -84,7 +87,7 @@ export class DocusaurusBuilder {
         this.status.lastError = null;
       } else {
         this.status.lastError =
-          stderrBuf.trim() || `Docusaurus build exited with code ${code}`;
+          outputBuf.trim() || `Docusaurus build exited with code ${code}`;
       }
 
       if (this.status.queued) {
