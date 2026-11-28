@@ -188,7 +188,6 @@ export function initDatabase(dbPath: string): DbClient {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id);
-    CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id);
 
     CREATE TABLE IF NOT EXISTS analytics_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -219,6 +218,7 @@ export function initDatabase(dbPath: string): DbClient {
   if (!commentCols.some((c) => c.name === 'avatar_seed')) {
     db.exec("ALTER TABLE comments ADD COLUMN avatar_seed TEXT NOT NULL DEFAULT '';");
   }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id);');
 
   seedDefaults(db);
   return db;
