@@ -93,7 +93,7 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('');
   const [editingPost, setEditingPost] = useState<Post | null | 'new'>(null);
   const [pendingCount, setPendingCount] = useState(0);
-  const [dragPostIdx, setDragPostIdx] = useState<number | null>(null);
+  const [dragItem, setDragItem] = useState<{ctSlug: string; idx: number} | null>(null);
   const [docsBuilding, setDocsBuilding] = useState(false);
   const [docsBuildError, setDocsBuildError] = useState<string | null>(null);
   const [showBuildError, setShowBuildError] = useState(true);
@@ -208,13 +208,29 @@ export default function App() {
     await loadContent();
   }
 
-  async function movePostOrder(fromIdx: number, toIdx: number) {
-    if (toIdx < 0 || toIdx >= posts.length || fromIdx === toIdx) return;
-    const next = [...posts];
-    const [moved] = next.splice(fromIdx, 1);
-    next.splice(toIdx, 0, moved);
-    setPosts(next);
-    await api.reorderPosts(next.map((p) => p.id));
+  function getSidebarPosition(post: Post): number {
+    try {
+      const fm = JSON.parse(post.frontmatter_json || '{}') as {
+        sidebar_position?: number;
+      };
+      if (typeof fm.sidebar_position === 'number') return fm.sidebar_position;
+    } catch {
+      // ignore
+    }
+    return 9999;
+  }
+
+  async function moveGroupPostOrder(
+    groupPosts: Post[],
+    fromIdx: number,
+    toIdx: number,
+  ) {
+    if (toIdx < 0 || toIdx >= groupPosts.length || fromIdx === toIdx) return;
+    const reordered = [...groupPosts];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    await api.reorderPosts(reordered.map((p) => p.id));
+    await loadContent();
   }
 
   if (authLoading) {
@@ -648,111 +664,181 @@ export default function App() {
               </div>
 
               {viewMode === 'table' && (
-                <div className="tableWrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Title</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Comments</th>
-                        <th>Updated</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {posts.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} style={{textAlign: 'center', color: 'var(--text-muted)'}}>
-                            No posts match your current filters.
-                          </td>
-                        </tr>
-                      ) : (
-                        posts.map((p, idx) => (
-                          <tr
-                            key={p.id}
-                            draggable={Boolean(typeFilter) && user.role !== 'contributor'}
-                            onDragStart={() => setDragPostIdx(idx)}
-                            onDragOver={(e) => {
-                              if (typeFilter && user.role !== 'contributor') e.preventDefault();
-                            }}
-                            onDrop={() => {
-                              if (dragPostIdx !== null) {
-                                void movePostOrder(dragPostIdx, idx);
-                                setDragPostIdx(null);
-                              }
-                            }}
-                          >
-                            <td>
-                              <div style={{display: 'flex', alignItems: 'center', gap: '0.45rem'}}>
-                                {typeFilter && user.role !== 'contributor' && (
-                                  <GripVertical size={14} style={{cursor: 'grab', color: 'var(--text-muted)'}} />
-                                )}
-                                <div>
-                                  <strong>{p.title}</strong>
-                                  <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
-                                    /{p.slug}
-                                  </div>
+                <div className="stack">
+                  {posts.length === 0 ? (
+                    <div className="panel" style={{textAlign: 'center', color: 'var(--text-muted)'}}>
+                      No posts match your current filters.
+                    </div>
+                  ) : (
+                    contentTypes
+                      .filter((ct) => !typeFilter || ct.slug === typeFilter)
+                      .map((ct) => {
+                        const groupPosts = posts
+                          .filter((p) => p.content_type_slug === ct.slug)
+                          .sort(
+                            (a, b) =>
+                              getSidebarPosition(a) - getSidebarPosition(b) ||
+                              a.id - b.id,
+                          );
+                        if (groupPosts.length === 0 && (searchQuery || statusFilter)) {
+                          return null;
+                        }
+                        return (
+                          <div key={ct.id} className="panel stack" style={{gap: '0.65rem'}}>
+                            <div className="rowBetween">
+                              <div>
+                                <strong>{ct.name}</strong>{' '}
+                                <span className="badge badgeDraft num">
+                                  {groupPosts.length}
+                                </span>
+                                <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
+                                  Folder: <code>docs/{ct.directory || '.'}</code>
+                                  {user.role !== 'contributor' &&
+                                    groupPosts.length > 1 &&
+                                    ' · Drag rows or use arrows to reorder sidebar'}
                                 </div>
                               </div>
-                            </td>
-                            <td>{p.content_type_name}</td>
-                            <td>
-                              <span className={statusBadgeClass(p.status)}>
-                                {p.status.replace('_', ' ')}
-                              </span>
-                            </td>
-                            <td>{p.comments_enabled ? 'Enabled' : 'Disabled'}</td>
-                            <td className="num" style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
-                              {p.updated_at?.slice(0, 10)}
-                            </td>
-                            <td>
-                              <div className="toolbar">
-                                {typeFilter && user.role !== 'contributor' && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className="btn btnSm"
-                                      title="Move up in sidebar"
-                                      disabled={idx === 0}
-                                      onClick={() => void movePostOrder(idx, idx - 1)}
-                                    >
-                                      <ArrowUp size={12} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn btnSm"
-                                      title="Move down in sidebar"
-                                      disabled={idx === posts.length - 1}
-                                      onClick={() => void movePostOrder(idx, idx + 1)}
-                                    >
-                                      <ArrowDown size={12} />
-                                    </button>
-                                  </>
-                                )}
-                                <button
-                                  type="button"
-                                  className="btn btnSm"
-                                  onClick={() => void openPostEditor(p.id)}
-                                >
-                                  <Edit3 size={13} /> Edit
-                                </button>
-                                {(user.role !== 'contributor' || p.author_id === user.id) && (
-                                  <button
-                                    type="button"
-                                    className="btn btnDanger btnSm"
-                                    onClick={() => void handleDeletePost(p.id)}
-                                  >
-                                    <Trash2 size={13} />
-                                  </button>
-                                )}
+                            </div>
+
+                            {groupPosts.length === 0 ? (
+                              <div style={{fontSize: '0.84rem', color: 'var(--text-muted)'}}>
+                                No posts in this category yet.
                               </div>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                            ) : (
+                              <div className="tableWrap">
+                                <table className="table">
+                                  <thead>
+                                    <tr>
+                                      <th>Title</th>
+                                      <th>Status</th>
+                                      <th>Comments</th>
+                                      <th>Updated</th>
+                                      <th>Actions</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {groupPosts.map((p, idx) => (
+                                      <tr
+                                        key={p.id}
+                                        draggable={user.role !== 'contributor'}
+                                        onDragStart={() =>
+                                          setDragItem({ctSlug: ct.slug, idx})
+                                        }
+                                        onDragOver={(e) => {
+                                          if (
+                                            user.role !== 'contributor' &&
+                                            dragItem?.ctSlug === ct.slug
+                                          ) {
+                                            e.preventDefault();
+                                          }
+                                        }}
+                                        onDrop={() => {
+                                          if (
+                                            dragItem &&
+                                            dragItem.ctSlug === ct.slug
+                                          ) {
+                                            void moveGroupPostOrder(
+                                              groupPosts,
+                                              dragItem.idx,
+                                              idx,
+                                            );
+                                            setDragItem(null);
+                                          }
+                                        }}
+                                      >
+                                        <td>
+                                          <div style={{display: 'flex', alignItems: 'center', gap: '0.45rem'}}>
+                                            {user.role !== 'contributor' && (
+                                              <GripVertical
+                                                size={14}
+                                                style={{
+                                                  cursor: 'grab',
+                                                  color: 'var(--text-muted)',
+                                                  flexShrink: 0,
+                                                }}
+                                              />
+                                            )}
+                                            <div>
+                                              <strong>{p.title}</strong>
+                                              <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
+                                                /{p.slug}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </td>
+                                        <td>
+                                          <span className={statusBadgeClass(p.status)}>
+                                            {p.status.replace('_', ' ')}
+                                          </span>
+                                        </td>
+                                        <td>{p.comments_enabled ? 'Enabled' : 'Disabled'}</td>
+                                        <td className="num" style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
+                                          {p.updated_at?.slice(0, 10)}
+                                        </td>
+                                        <td>
+                                          <div className="toolbar">
+                                            {user.role !== 'contributor' && groupPosts.length > 1 && (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  className="btn btnSm"
+                                                  title="Move up"
+                                                  disabled={idx === 0}
+                                                  onClick={() =>
+                                                    void moveGroupPostOrder(
+                                                      groupPosts,
+                                                      idx,
+                                                      idx - 1,
+                                                    )
+                                                  }
+                                                >
+                                                  <ArrowUp size={12} />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  className="btn btnSm"
+                                                  title="Move down"
+                                                  disabled={idx === groupPosts.length - 1}
+                                                  onClick={() =>
+                                                    void moveGroupPostOrder(
+                                                      groupPosts,
+                                                      idx,
+                                                      idx + 1,
+                                                    )
+                                                  }
+                                                >
+                                                  <ArrowDown size={12} />
+                                                </button>
+                                              </>
+                                            )}
+                                            <button
+                                              type="button"
+                                              className="btn btnSm"
+                                              onClick={() => void openPostEditor(p.id)}
+                                            >
+                                              <Edit3 size={13} /> Edit
+                                            </button>
+                                            {(user.role !== 'contributor' || p.author_id === user.id) && (
+                                              <button
+                                                type="button"
+                                                className="btn btnDanger btnSm"
+                                                onClick={() => void handleDeletePost(p.id)}
+                                              >
+                                                <Trash2 size={13} />
+                                              </button>
+                                            )}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                  )}
                 </div>
               )}
 

@@ -981,7 +981,7 @@ export function createContentRoutes(
       results = db
         .prepare(
           `
-          SELECT p.id, p.slug, p.title, p.excerpt, p.status, p.comments_enabled,
+          SELECT p.id, p.slug, p.title, p.excerpt, p.frontmatter_json, p.status, p.comments_enabled,
                  p.updated_at, ct.name as content_type_name, ct.slug as content_type_slug,
                  u.username as author_username,
                  snippet(posts_fts, 2, '<mark>', '</mark>', '...', 24) as snippet,
@@ -1002,7 +1002,7 @@ export function createContentRoutes(
       results = db
         .prepare(
           `
-          SELECT p.id, p.slug, p.title, p.excerpt, p.status, p.comments_enabled,
+          SELECT p.id, p.slug, p.title, p.excerpt, p.frontmatter_json, p.status, p.comments_enabled,
                  p.updated_at, ct.name as content_type_name, ct.slug as content_type_slug,
                  u.username as author_username,
                  p.excerpt as snippet

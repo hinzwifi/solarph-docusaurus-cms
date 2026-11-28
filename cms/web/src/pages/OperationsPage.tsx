@@ -70,6 +70,8 @@ export default function OperationsPage({
     logoUrl: 'img/logo.svg',
     footerCopyright: '',
   });
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoDragging, setLogoDragging] = useState(false);
   const [apprise, setApprise] = useState<AppriseSettings>({
     enabled: false,
     apiUrl: 'http://apprise:8000/notify',
@@ -892,16 +894,6 @@ export default function OperationsPage({
               />
             </div>
             <div className="fieldGroup">
-              <label className="fieldLabel" htmlFor="br-logo">Logo Path or URL</label>
-              <input
-                id="br-logo"
-                className="input"
-                value={branding.logoUrl}
-                onChange={(e) => setBranding({...branding, logoUrl: e.target.value})}
-                placeholder="img/logo.svg or /uploads/..."
-              />
-            </div>
-            <div className="fieldGroup">
               <label className="fieldLabel" htmlFor="br-tag">Tagline / SEO Subtitle</label>
               <input
                 id="br-tag"
@@ -909,6 +901,108 @@ export default function OperationsPage({
                 value={branding.tagline}
                 onChange={(e) => setBranding({...branding, tagline: e.target.value})}
               />
+            </div>
+            <div className="fieldGroup" style={{gridColumn: '1 / -1'}}>
+              <span className="fieldLabel">Site Logo (Drag &amp; Drop or Click to Upload)</span>
+              <div
+                className={`dropzone ${logoDragging ? 'dropzoneActive' : ''}`}
+                style={{padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', textAlign: 'left', flexWrap: 'wrap'}}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setLogoDragging(true);
+                }}
+                onDragLeave={() => setLogoDragging(false)}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  setLogoDragging(false);
+                  const files = Array.from(e.dataTransfer.files).filter((f) =>
+                    f.type.startsWith('image/'),
+                  );
+                  if (files.length === 0) return;
+                  setUploadingLogo(true);
+                  setError('');
+                  try {
+                    const res = await api.uploadMedia([files[0]]);
+                    if (res.media[0]) {
+                      setBranding((prev) => ({...prev, logoUrl: res.media[0].url}));
+                      setMessage('Logo uploaded! Click "Save Branding & Rebuild" to publish.');
+                    }
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Logo upload failed.');
+                  } finally {
+                    setUploadingLogo(false);
+                  }
+                }}
+                onClick={() => {
+                  document.getElementById('br-logo-file')?.click();
+                }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    document.getElementById('br-logo-file')?.click();
+                  }
+                }}
+              >
+                <div style={{display: 'flex', alignItems: 'center', gap: '0.85rem'}}>
+                  <img
+                    src={branding.logoUrl.startsWith('/') || branding.logoUrl.startsWith('http') ? branding.logoUrl : `/${branding.logoUrl}`}
+                    alt="Current site logo"
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      objectFit: 'contain',
+                      borderRadius: '8px',
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface)',
+                      padding: '4px',
+                    }}
+                  />
+                  <div>
+                    <div style={{fontWeight: 600, fontSize: '0.88rem'}}>
+                      {uploadingLogo ? 'Uploading logo...' : 'Drop logo image here or click to browse'}
+                    </div>
+                    <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
+                      PNG, SVG, JPG, or WebP (auto-optimized)
+                    </div>
+                  </div>
+                </div>
+                <div className="toolbar" onClick={(e) => e.stopPropagation()}>
+                  {branding.logoUrl !== 'img/logo.svg' && (
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={() => setBranding({...branding, logoUrl: 'img/logo.svg'})}
+                    >
+                      Reset Default
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="br-logo-file"
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setUploadingLogo(true);
+                    setError('');
+                    try {
+                      const res = await api.uploadMedia([file]);
+                      if (res.media[0]) {
+                        setBranding((prev) => ({...prev, logoUrl: res.media[0].url}));
+                        setMessage('Logo uploaded! Click "Save Branding & Rebuild" to publish.');
+                      }
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Logo upload failed.');
+                    } finally {
+                      setUploadingLogo(false);
+                    }
+                  }}
+                />
+              </div>
             </div>
             <div className="fieldGroup" style={{gridColumn: '1 / -1'}}>
               <label className="fieldLabel" htmlFor="br-copy">Footer Copyright</label>

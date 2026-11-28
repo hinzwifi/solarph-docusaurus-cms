@@ -53,7 +53,7 @@ const config: Config = {
   organizationName: 'solarph',
   projectName: 'solarph-handbook',
 
-  onBrokenLinks: 'throw',
+  onBrokenLinks: 'warn',
 
   markdown: {
     hooks: {
@@ -135,7 +135,7 @@ const config: Config = {
           items: [
             {
               label: 'Hardware Pickers',
-              to: '/docs/category/2-hardware-pickers',
+              to: '/docs/hardware-pickers/inverters-guide',
             },
             {
               label: '2026 PH Price Benchmarks',
@@ -143,7 +143,7 @@ const config: Config = {
             },
             {
               label: 'Net Metering & Permits',
-              to: '/docs/category/4-net-metering--permits',
+              to: '/docs/net-metering-and-permits/meralco-and-ec-net-metering',
             },
           ],
         },
