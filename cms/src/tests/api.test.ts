@@ -124,6 +124,36 @@ async function runTests() {
     assert.equal(promoteRes.status, 200);
     assert.equal(promoteRes.body.user.role, 'moderator');
 
+    // Moderator does NOT see emails in /users and cannot access /permissions
+    const modUsers = await apiFetch('/users', {}, modToken);
+    assert.equal(modUsers.status, 200);
+    assert.equal(modUsers.body.users[0].email, undefined);
+
+    const modPerms = await apiFetch('/permissions', {}, modToken);
+    assert.equal(modPerms.status, 403);
+    const contribPerms = await apiFetch('/permissions', {}, writerToken);
+    assert.equal(contribPerms.status, 403);
+
+    // Custom Content Type writes _category_.json with exact label
+    const newCt = await apiFetch(
+      '/content-types',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: '6. Home Assistant Guide',
+          slug: 'home-assistant',
+          directory: '06-home-assistant',
+          default_view: 'table',
+        }),
+      },
+      adminToken,
+    );
+    assert.equal(newCt.status, 201);
+    const catJson = JSON.parse(
+      fs.readFileSync(path.join(docsDir, '06-home-assistant', '_category_.json'), 'utf-8'),
+    );
+    assert.equal(catJson.label, '6. Home Assistant Guide');
+
     // 5. Moderator approves & publishes Contributor's post -> syncs to docsDir
     const reviewRes = await apiFetch(
       `/posts/${postId}/review`,

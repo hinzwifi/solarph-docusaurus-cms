@@ -3,7 +3,7 @@ export type UserRole = 'admin' | 'moderator' | 'contributor';
 export interface User {
   id: number;
   username: string;
-  email: string;
+  email?: string;
   role: UserRole;
   is_active?: number;
   created_at?: string;
@@ -93,8 +93,11 @@ export interface PermissionRow {
 export interface CommentItem {
   id: number;
   post_id: number;
+  parent_id?: number | null;
   post_title?: string;
   post_slug?: string;
+  comments_enabled?: number;
+  like_count?: number;
   author_name: string;
   author_email?: string;
   body: string;

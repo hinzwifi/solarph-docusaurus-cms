@@ -10,6 +10,7 @@ import {
 } from '../middleware/security.js';
 import {
   removePostFromDocusaurus,
+  syncCategoryJson,
   syncPostToDocusaurus,
   type PostSyncRecord,
 } from '../services/docusaurusSync.js';
@@ -128,6 +129,11 @@ export function createContentRoutes(
         insertPerm.run('moderator', newId, 1, 1, 1, 1, 1, 1);
         insertPerm.run('contributor', newId, 1, 1, 1, 0, 0, 0);
 
+        if (d.directory) {
+          syncCategoryJson(config.docsDir, d.directory, d.name, newId + 1, d.description);
+          onDocsChanged?.();
+        }
+
         const created = db
           .prepare('SELECT * FROM content_types WHERE id = ?')
           .get(newId);
@@ -173,6 +179,16 @@ export function createContentRoutes(
         merged.searchable_fields_json as string,
         id,
       );
+      if (merged.directory) {
+        syncCategoryJson(
+          config.docsDir,
+          merged.directory as string,
+          merged.name as string,
+          id + 1,
+          (merged.description as string) || '',
+        );
+        onDocsChanged?.();
+      }
       const updated = db
         .prepare('SELECT * FROM content_types WHERE id = ?')
         .get(id);
@@ -428,20 +444,15 @@ export function createContentRoutes(
       res.status(403).json({error: 'No update permission for this content type.'});
       return;
     }
-    if (user.role === 'contributor' && existing.author_id !== user.id) {
-      res.status(403).json({error: 'Contributors can only edit their own posts.'});
-      return;
-    }
 
     const d = parsed.data;
     const nextTypeId = d.content_type_id ?? existing.content_type_id;
     const canPublish = hasContentPermission(db, user.role, nextTypeId, 'can_publish');
 
+    // Contributors can edit any post, but changes always go to pending_approval (or draft) for Admin/Mod review
     let nextStatus = d.status ?? existing.status;
     if (user.role === 'contributor' || !canPublish) {
-      if (nextStatus === 'published' || nextStatus === 'scheduled') {
-        nextStatus = 'pending_approval';
-      }
+      nextStatus = d.status === 'draft' ? 'draft' : 'pending_approval';
     }
 
     const nextCommentsEnabled =
@@ -490,7 +501,11 @@ export function createContentRoutes(
       const syncedPath = syncPostToDocusaurus(config.docsDir, updatedRecord);
       db.prepare('UPDATE posts SET file_path = ? WHERE id = ?').run(syncedPath, id);
       onDocsChanged?.();
-    } else if (existing.status === 'published' && existing.file_path) {
+    } else if (
+      user.role !== 'contributor' &&
+      existing.status === 'published' &&
+      existing.file_path
+    ) {
       removePostFromDocusaurus(config.docsDir, existing.file_path);
       onDocsChanged?.();
     }

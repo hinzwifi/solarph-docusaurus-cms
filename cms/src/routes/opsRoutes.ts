@@ -43,8 +43,8 @@ export function createOpsRoutes(
 ): Router {
   const router = Router();
 
-  // --- Granular Permissions Matrix ---
-  router.get('/permissions', requireAuth, (_req, res) => {
+  // --- Granular Permissions Matrix (Admin only) ---
+  router.get('/permissions', requireRoles('admin'), (_req, res) => {
     const permissions = db
       .prepare(
         `
@@ -164,11 +164,12 @@ export function createOpsRoutes(
     const allComments = db
       .prepare(
         `
-        SELECT c.*, p.title as post_title, p.slug as post_slug, p.comments_enabled
+        SELECT c.*, p.title as post_title, p.slug as post_slug, p.comments_enabled,
+               (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.id) as like_count
         FROM comments c
         JOIN posts p ON p.id = c.post_id
         ORDER BY c.created_at DESC
-        LIMIT 200
+        LIMIT 300
       `,
       )
       .all();

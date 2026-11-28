@@ -351,7 +351,12 @@ export default function App() {
       icon: <Users size={16} />,
       roles: ['admin', 'moderator'],
     },
-    {id: 'permissions', label: 'Permissions', icon: <Shield size={16} />},
+    {
+      id: 'permissions',
+      label: 'Permissions',
+      icon: <Shield size={16} />,
+      roles: ['admin'],
+    },
     {id: 'settings', label: 'Settings', icon: <Settings size={16} />},
   ];
 
@@ -758,6 +763,10 @@ export default function App() {
               user={user}
               section={tab}
               onUserUpdated={() => void bootstrapAuth()}
+              onOpenEditor={(post) => {
+                setTab('content');
+                setEditingPost(post);
+              }}
             />
           ) : (
             <OperationsPage

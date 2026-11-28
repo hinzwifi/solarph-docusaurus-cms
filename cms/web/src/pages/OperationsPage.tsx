@@ -1,11 +1,16 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   CalendarClock,
   Check,
+  Edit3,
+  Heart,
+  MessageSquare,
   Pause,
   Play,
   Plus,
+  Save,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   api,
@@ -34,6 +39,7 @@ export default function OperationsPage({
   const [posts, setPosts] = useState<Post[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
+  const [selectedCommentPostId, setSelectedCommentPostId] = useState<number | 'all'>('all');
   const [storageInfo, setStorageInfo] = useState<{
     active: string;
     configured: Record<string, boolean>;
@@ -46,10 +52,12 @@ export default function OperationsPage({
   const [schedRunAt, setSchedRunAt] = useState('');
   const [schedCron, setSchedCron] = useState('0 9 * * 1');
 
-  // New content type form
+  // Content type CRUD form (Create + Edit)
+  const [editingCtId, setEditingCtId] = useState<number | null>(null);
   const [ctName, setCtName] = useState('');
   const [ctSlug, setCtSlug] = useState('');
   const [ctDir, setCtDir] = useState('');
+  const [ctDesc, setCtDesc] = useState('');
   const [ctView, setCtView] = useState<'table' | 'grid' | 'kanban'>('table');
 
   const [message, setMessage] = useState('');
@@ -66,8 +74,9 @@ export default function OperationsPage({
       } else if (section === 'analytics') {
         setAnalytics(await api.analyticsSummary());
       } else if (section === 'comments') {
-        const res = await api.listComments();
-        setComments(res.comments);
+        const [cRes, pRes] = await Promise.all([api.listComments(), api.listPosts()]);
+        setComments(cRes.comments);
+        setPosts(pRes.posts);
       } else {
         const res = await api.getSettings();
         setStorageInfo(res.storage);
@@ -100,26 +109,99 @@ export default function OperationsPage({
     }
   }
 
-  async function handleCreateContentType(e: React.FormEvent) {
+  function startEditContentType(ct: ContentType) {
+    setEditingCtId(ct.id);
+    setCtName(ct.name);
+    setCtSlug(ct.slug);
+    setCtDir(ct.directory);
+    setCtDesc(ct.description || '');
+    setCtView(ct.default_view);
+  }
+
+  function resetContentTypeForm() {
+    setEditingCtId(null);
+    setCtName('');
+    setCtSlug('');
+    setCtDir('');
+    setCtDesc('');
+    setCtView('table');
+  }
+
+  async function handleSaveContentType(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setMessage('');
     try {
-      await api.createContentType({
-        name: ctName,
-        slug: ctSlug,
-        directory: ctDir,
+      const payload = {
+        name: ctName.trim(),
+        slug: ctSlug.trim(),
+        directory: ctDir.trim(),
+        description: ctDesc.trim(),
         default_view: ctView,
-      });
-      setCtName('');
-      setCtSlug('');
-      setCtDir('');
-      setMessage('Content type added.');
+      };
+      if (editingCtId) {
+        await api.updateContentType(editingCtId, payload);
+        setMessage('Content type updated and _category_.json synced to Docusaurus.');
+      } else {
+        await api.createContentType(payload);
+        setMessage('Content type created and _category_.json synced to Docusaurus.');
+      }
+      resetContentTypeForm();
       onContentTypesChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create content type.');
+      setError(err instanceof Error ? err.message : 'Failed to save content type.');
     }
   }
+
+  async function handleDeleteContentType(id: number, name: string) {
+    if (!window.confirm(`Delete content type "${name}" and its posts?`)) return;
+    setError('');
+    setMessage('');
+    try {
+      await api.deleteContentType(id);
+      if (editingCtId === id) resetContentTypeForm();
+      setMessage(`Deleted content type "${name}".`);
+      onContentTypesChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete content type.');
+    }
+  }
+
+  const commentsByPost = useMemo(() => {
+    const map = new Map<
+      number,
+      {post: Post | null; postId: number; title: string; slug: string; commentsEnabled: boolean; items: CommentItem[]}
+    >();
+
+    for (const p of posts) {
+      map.set(p.id, {
+        post: p,
+        postId: p.id,
+        title: p.title,
+        slug: p.slug,
+        commentsEnabled: Boolean(p.comments_enabled),
+        items: [],
+      });
+    }
+
+    for (const c of comments) {
+      if (!map.has(c.post_id)) {
+        map.set(c.post_id, {
+          post: null,
+          postId: c.post_id,
+          title: c.post_title || `Post #${c.post_id}`,
+          slug: c.post_slug || '',
+          commentsEnabled: Boolean(c.comments_enabled ?? 1),
+          items: [],
+        });
+      }
+      map.get(c.post_id)!.items.push(c);
+    }
+
+    return Array.from(map.values()).sort(
+      (a, b) => b.items.length - a.items.length || a.title.localeCompare(b.title),
+    );
+  }, [posts, comments]);
 
   if (section === 'schedules') {
     return (
@@ -412,45 +494,129 @@ export default function OperationsPage({
   }
 
   if (section === 'comments') {
+    const visibleGroups =
+      selectedCommentPostId === 'all'
+        ? commentsByPost.filter((g) => g.items.length > 0)
+        : commentsByPost.filter((g) => g.postId === selectedCommentPostId);
+
     return (
       <div className="stack">
         {error && <div className="alertError">{error}</div>}
-        <div className="tableWrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Post</th>
-                <th>Author</th>
-                <th>Comment</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {comments.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{textAlign: 'center', color: 'var(--text-muted)'}}>
-                    No comments posted yet. Readers can comment on any post with comments enabled.
-                  </td>
-                </tr>
+        {message && <div className="alertSuccess">{message}</div>}
+
+        <div className="panel rowBetween">
+          <div className="toolbar">
+            <MessageSquare size={16} />
+            <strong>Filter by Post:</strong>
+            <select
+              className="select"
+              style={{width: 'auto', minWidth: '240px'}}
+              value={selectedCommentPostId}
+              onChange={(e) =>
+                setSelectedCommentPostId(
+                  e.target.value === 'all' ? 'all' : Number(e.target.value),
+                )
+              }
+            >
+              <option value="all">
+                All Posts with Comments ({comments.length} total)
+              </option>
+              {commentsByPost.map((g) => (
+                <option key={g.postId} value={g.postId}>
+                  {g.title} ({g.items.length})
+                </option>
+              ))}
+            </select>
+          </div>
+          <span style={{fontSize: '0.84rem', color: 'var(--text-muted)'}}>
+            Toggle comments on/off per post directly below
+          </span>
+        </div>
+
+        {visibleGroups.length === 0 ? (
+          <div className="panel" style={{textAlign: 'center', color: 'var(--text-muted)'}}>
+            No comments on the selected post(s) yet.
+          </div>
+        ) : (
+          visibleGroups.map((group) => (
+            <div key={group.postId} className="panel stack">
+              <div className="rowBetween">
+                <div>
+                  <strong>{group.title}</strong>
+                  <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
+                    /{group.slug} • {group.items.length} comment{group.items.length === 1 ? '' : 's'}
+                  </div>
+                </div>
+                <div className="toolbar">
+                  <button
+                    type="button"
+                    className={`btn btnSm ${group.commentsEnabled ? 'btnPrimary' : ''}`}
+                    onClick={async () => {
+                      await api.updatePost(group.postId, {
+                        comments_enabled: !group.commentsEnabled,
+                      });
+                      setMessage(
+                        `Comments ${!group.commentsEnabled ? 'enabled' : 'disabled'} on "${group.title}".`,
+                      );
+                      await load();
+                    }}
+                  >
+                    {group.commentsEnabled ? 'Comments On' : 'Comments Off'}
+                  </button>
+                </div>
+              </div>
+
+              {group.items.length === 0 ? (
+                <p style={{margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)'}}>
+                  No comments yet on this post.
+                </p>
               ) : (
-                comments.map((c) => (
-                  <tr key={c.id}>
-                    <td><strong>{c.post_title || `#${c.post_id}`}</strong></td>
-                    <td>{c.author_name}</td>
-                    <td>{c.body}</td>
-                    <td>
-                      <span className={`badge ${c.status === 'approved' ? 'badgePublished' : 'badgeRejected'}`}>
-                        {c.status}
-                      </span>
-                    </td>
-                    <td>
-                      {user.role !== 'contributor' && (
+                <div className="stack" style={{gap: '0.55rem'}}>
+                  {group.items.map((c) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        border: '1px solid var(--border)',
+                        borderRadius: '8px',
+                        padding: '0.7rem 0.85rem',
+                        background: 'var(--surface-subtle)',
+                      }}
+                    >
+                      <div className="rowBetween" style={{marginBottom: '0.35rem'}}>
+                        <div className="toolbar" style={{gap: '0.45rem'}}>
+                          <strong style={{fontSize: '0.86rem'}}>{c.author_name}</strong>
+                          {c.parent_id && (
+                            <span className="badge badgeDraft">Reply</span>
+                          )}
+                          <span
+                            className={`badge ${
+                              c.status === 'approved' ? 'badgePublished' : 'badgeRejected'
+                            }`}
+                          >
+                            {c.status}
+                          </span>
+                          <span
+                            className="num"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.2rem',
+                              fontSize: '0.78rem',
+                              color: 'var(--text-muted)',
+                            }}
+                          >
+                            <Heart size={12} /> {c.like_count ?? 0}
+                          </span>
+                        </div>
                         <div className="toolbar">
+                          <span style={{fontSize: '0.76rem', color: 'var(--text-muted)'}}>
+                            {c.created_at.slice(0, 16).replace('T', ' ')}
+                          </span>
                           {c.status !== 'approved' && (
                             <button
                               type="button"
                               className="btn btnSm"
+                              title="Approve"
                               onClick={async () => {
                                 await api.updateCommentStatus(c.id, 'approved');
                                 await load();
@@ -462,6 +628,7 @@ export default function OperationsPage({
                           <button
                             type="button"
                             className="btn btnDanger btnSm"
+                            title="Delete Comment"
                             onClick={async () => {
                               await api.deleteComment(c.id);
                               await load();
@@ -470,14 +637,15 @@ export default function OperationsPage({
                             <Trash2 size={13} />
                           </button>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                      </div>
+                      <div style={{fontSize: '0.88rem', whiteSpace: 'pre-wrap'}}>{c.body}</div>
+                    </div>
+                  ))}
+                </div>
               )}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          ))
+        )}
       </div>
     );
   }
@@ -510,17 +678,32 @@ export default function OperationsPage({
       </div>
 
       {user.role !== 'contributor' && (
-        <form className="panel stack" onSubmit={(e) => void handleCreateContentType(e)}>
-          <strong>Add Custom Content Type</strong>
+        <form className="panel stack" onSubmit={(e) => void handleSaveContentType(e)}>
+          <div className="rowBetween">
+            <strong>
+              {editingCtId ? 'Edit Custom Content Type' : 'Add Custom Content Type'}
+            </strong>
+            {editingCtId && (
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={resetContentTypeForm}
+              >
+                <X size={14} /> Cancel Edit
+              </button>
+            )}
+          </div>
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
               gap: '0.75rem',
             }}
           >
             <div className="fieldGroup">
-              <label className="fieldLabel" htmlFor="ct-name">Name</label>
+              <label className="fieldLabel" htmlFor="ct-name">
+                Sidebar Label (Exact Casing)
+              </label>
               <input
                 id="ct-name"
                 className="input"
@@ -528,14 +711,16 @@ export default function OperationsPage({
                 value={ctName}
                 onChange={(e) => {
                   setCtName(e.target.value);
-                  setCtSlug(
-                    e.target.value
+                  if (!editingCtId) {
+                    const slugVal = e.target.value
                       .toLowerCase()
                       .replace(/[^a-z0-9]+/g, '-')
-                      .replace(/^-+|-+$/g, ''),
-                  );
+                      .replace(/^-+|-+$/g, '');
+                    setCtSlug(slugVal);
+                    if (!ctDir) setCtDir(slugVal);
+                  }
                 }}
-                placeholder="Case Studies"
+                placeholder="6. Home Assistant Guide"
               />
             </div>
             <div className="fieldGroup">
@@ -546,7 +731,7 @@ export default function OperationsPage({
                 required
                 value={ctSlug}
                 onChange={(e) => setCtSlug(e.target.value)}
-                placeholder="case-studies"
+                placeholder="home-assistant-guide"
               />
             </div>
             <div className="fieldGroup">
@@ -556,7 +741,7 @@ export default function OperationsPage({
                 className="input"
                 value={ctDir}
                 onChange={(e) => setCtDir(e.target.value)}
-                placeholder="06-case-studies"
+                placeholder="06-home-assistant"
               />
             </div>
             <div className="fieldGroup">
@@ -572,9 +757,20 @@ export default function OperationsPage({
                 <option value="kanban">Kanban</option>
               </select>
             </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="ct-desc">Description</label>
+              <input
+                id="ct-desc"
+                className="input"
+                value={ctDesc}
+                onChange={(e) => setCtDesc(e.target.value)}
+                placeholder="Shown on category index page"
+              />
+            </div>
             <div style={{display: 'flex', alignItems: 'flex-end'}}>
               <button type="submit" className="btn btnPrimary" style={{width: '100%'}}>
-                <Plus size={15} /> Create Type
+                {editingCtId ? <Save size={15} /> : <Plus size={15} />}
+                {editingCtId ? 'Save Changes' : 'Create Type'}
               </button>
             </div>
           </div>
@@ -585,11 +781,12 @@ export default function OperationsPage({
         <table className="table">
           <thead>
             <tr>
-              <th>Content Type</th>
+              <th>Sidebar Label</th>
               <th>Slug</th>
               <th>Docs Directory</th>
               <th>Default View</th>
               <th>Posts</th>
+              {user.role !== 'contributor' && <th>Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -600,6 +797,28 @@ export default function OperationsPage({
                 <td><code>docs/{ct.directory || '.'}</code></td>
                 <td>{ct.default_view}</td>
                 <td className="num">{ct.post_count ?? 0}</td>
+                {user.role !== 'contributor' && (
+                  <td>
+                    <div className="toolbar">
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => startEditContentType(ct)}
+                      >
+                        <Edit3 size={13} /> Edit
+                      </button>
+                      {user.role === 'admin' && (
+                        <button
+                          type="button"
+                          className="btn btnDanger btnSm"
+                          onClick={() => void handleDeleteContentType(ct.id, ct.name)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

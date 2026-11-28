@@ -1,11 +1,17 @@
 import React, {useEffect, useState} from 'react';
+import DOMPurify from 'dompurify';
+import hljs from 'highlight.js';
 import {
   ArrowRightLeft,
   CheckCircle2,
+  Edit3,
+  Eye,
+  EyeOff,
   ShieldCheck,
   UserCheck,
   XCircle,
 } from 'lucide-react';
+import {Marked} from 'marked';
 import {
   api,
   type PermissionRow,
@@ -13,14 +19,33 @@ import {
   type User,
 } from '../api/client';
 
+const previewMarked = new Marked({
+  gfm: true,
+  breaks: false,
+  renderer: {
+    code({text, lang}) {
+      const language = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
+      const highlighted = hljs.highlight(text, {language}).value;
+      return `<pre><code class="hljs language-${language}">${highlighted}</code></pre>`;
+    },
+  },
+});
+
 interface Props {
   user: User;
   section: 'approvals' | 'users' | 'permissions';
   onUserUpdated: () => void;
+  onOpenEditor?: (post: Post) => void;
 }
 
-export default function GovernancePage({user, section, onUserUpdated}: Props) {
+export default function GovernancePage({
+  user,
+  section,
+  onUserUpdated,
+  onOpenEditor,
+}: Props) {
   const [pendingPosts, setPendingPosts] = useState<Post[]>([]);
+  const [previewPostId, setPreviewPostId] = useState<number | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
@@ -68,6 +93,7 @@ export default function GovernancePage({user, section, onUserUpdated}: Props) {
           ? 'Post rejected with review notes.'
           : 'Post approved and published to Docusaurus.',
       );
+      if (previewPostId === postId) setPreviewPostId(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Review failed.');
@@ -145,55 +171,96 @@ export default function GovernancePage({user, section, onUserUpdated}: Props) {
             No contributor submissions waiting for approval.
           </div>
         ) : (
-          pendingPosts.map((post) => (
-            <div key={post.id} className="panel stack">
-              <div className="rowBetween">
-                <div>
-                  <strong>{post.title}</strong>
-                  <div style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
-                    By {post.author_username || 'contributor'} • {post.content_type_name} • /{post.slug}
+          pendingPosts.map((post) => {
+            const isPreviewOpen = previewPostId === post.id;
+            const renderedHtml = isPreviewOpen
+              ? DOMPurify.sanitize(previewMarked.parse(post.body_mdx || '') as string)
+              : '';
+            return (
+              <div key={post.id} className="panel stack">
+                <div className="rowBetween">
+                  <div>
+                    <strong>{post.title}</strong>
+                    <div style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
+                      By {post.author_username || 'contributor'} • {post.content_type_name} • /{post.slug}
+                    </div>
+                  </div>
+                  <div className="toolbar">
+                    <button
+                      type="button"
+                      className={`btn btnSm ${isPreviewOpen ? 'btnPrimary' : ''}`}
+                      onClick={() => setPreviewPostId(isPreviewOpen ? null : post.id)}
+                    >
+                      {isPreviewOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+                      {isPreviewOpen ? 'Hide Preview' : 'Open Preview'}
+                    </button>
+                    {onOpenEditor && (
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => onOpenEditor(post)}
+                      >
+                        <Edit3 size={14} /> Edit
+                      </button>
+                    )}
+                    <span className="badge badgePending">Pending Approval</span>
                   </div>
                 </div>
-                <span className="badge badgePending">Pending Approval</span>
+
+                {!isPreviewOpen ? (
+                  <p style={{margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)'}}>
+                    {post.excerpt || post.body_mdx.slice(0, 220)}
+                  </p>
+                ) : (
+                  <div className="editorPane">
+                    <div className="editorToolbar">
+                      <span style={{fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)'}}>
+                        Full Rendered Preview — /{post.slug} • Comments: {post.comments_enabled ? 'Enabled' : 'Disabled'}
+                      </span>
+                    </div>
+                    <div
+                      className="previewPane"
+                      dangerouslySetInnerHTML={{__html: renderedHtml}}
+                    />
+                  </div>
+                )}
+
+                <input
+                  className="input"
+                  placeholder="Optional review notes for contributor..."
+                  value={reviewNotes[post.id] || ''}
+                  onChange={(e) =>
+                    setReviewNotes((prev) => ({...prev, [post.id]: e.target.value}))
+                  }
+                />
+                {user.role !== 'contributor' && (
+                  <div className="toolbar">
+                    <button
+                      type="button"
+                      className="btn btnPrimary btnSm"
+                      onClick={() => void handleReview(post.id, 'approve_publish')}
+                    >
+                      <CheckCircle2 size={14} /> Approve &amp; Publish
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={() => void handleReview(post.id, 'approve_include')}
+                    >
+                      <ShieldCheck size={14} /> Include in Docs
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnDanger btnSm"
+                      onClick={() => void handleReview(post.id, 'reject')}
+                    >
+                      <XCircle size={14} /> Reject
+                    </button>
+                  </div>
+                )}
               </div>
-              <p style={{margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)'}}>
-                {post.excerpt || post.body_mdx.slice(0, 200)}
-              </p>
-              <input
-                className="input"
-                placeholder="Optional review notes for contributor..."
-                value={reviewNotes[post.id] || ''}
-                onChange={(e) =>
-                  setReviewNotes((prev) => ({...prev, [post.id]: e.target.value}))
-                }
-              />
-              {user.role !== 'contributor' && (
-                <div className="toolbar">
-                  <button
-                    type="button"
-                    className="btn btnPrimary btnSm"
-                    onClick={() => void handleReview(post.id, 'approve_publish')}
-                  >
-                    <CheckCircle2 size={14} /> Approve &amp; Publish
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btnSm"
-                    onClick={() => void handleReview(post.id, 'approve_include')}
-                  >
-                    <ShieldCheck size={14} /> Include in Docs
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btnDanger btnSm"
-                    onClick={() => void handleReview(post.id, 'reject')}
-                  >
-                    <XCircle size={14} /> Reject
-                  </button>
-                </div>
-              )}
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     );
@@ -201,6 +268,7 @@ export default function GovernancePage({user, section, onUserUpdated}: Props) {
 
   if (section === 'users') {
     const moderators = users.filter((u) => u.role === 'moderator');
+    const showEmails = user.role === 'admin';
     return (
       <div className="stack">
         {error && <div className="alertError">{error}</div>}
@@ -211,7 +279,7 @@ export default function GovernancePage({user, section, onUserUpdated}: Props) {
             <thead>
               <tr>
                 <th>Username</th>
-                <th>Email</th>
+                {showEmails && <th>Email</th>}
                 <th>Role</th>
                 <th>Actions</th>
               </tr>
@@ -220,7 +288,7 @@ export default function GovernancePage({user, section, onUserUpdated}: Props) {
               {users.map((u) => (
                 <tr key={u.id}>
                   <td><strong>{u.username}</strong></td>
-                  <td>{u.email}</td>
+                  {showEmails && <td>{u.email || '—'}</td>}
                   <td>
                     <span
                       className={`badge ${
@@ -299,7 +367,7 @@ export default function GovernancePage({user, section, onUserUpdated}: Props) {
                   >
                     {moderators.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.username} ({m.email})
+                        {m.username} {m.email ? `(${m.email})` : ''}
                       </option>
                     ))}
                   </select>

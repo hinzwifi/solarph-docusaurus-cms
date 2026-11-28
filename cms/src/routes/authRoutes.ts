@@ -207,20 +207,24 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
     });
   });
 
-  // User management
+  // User management (hide email from moderators; only admins see emails)
   router.get(
     '/users',
     requireRoles('admin', 'moderator'),
-    (_req, res) => {
-      const users = db
-        .prepare(
-          `
+    (req: AuthedRequest, res) => {
+      const isAdmin = req.user?.role === 'admin';
+      const sql = isAdmin
+        ? `
           SELECT id, username, email, role, is_active, created_at, updated_at
           FROM users
           ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'moderator' THEN 2 ELSE 3 END, created_at ASC
-        `,
-        )
-        .all();
+        `
+        : `
+          SELECT id, username, role, is_active, created_at, updated_at
+          FROM users
+          ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'moderator' THEN 2 ELSE 3 END, created_at ASC
+        `;
+      const users = db.prepare(sql).all();
       res.json({users});
     },
   );

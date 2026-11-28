@@ -172,3 +172,26 @@ export function removePostFromDocusaurus(docsDir: string, filePath: string): voi
     // Ignore safe removal errors
   }
 }
+
+export function syncCategoryJson(
+  docsDir: string,
+  directory: string,
+  label: string,
+  position: number,
+  description = '',
+): void {
+  const cleanDir = directory.replace(/^\/+|\/+$/g, '').replace(/\.\./g, '');
+  if (!cleanDir) return;
+  const dirPath = safeResolveDocPath(docsDir, cleanDir);
+  fs.mkdirSync(dirPath, {recursive: true});
+  const categoryFile = path.join(dirPath, '_category_.json');
+  const payload = {
+    label,
+    position,
+    link: {
+      type: 'generated-index',
+      description: description || `${label} documentation`,
+    },
+  };
+  fs.writeFileSync(categoryFile, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8');
+}
