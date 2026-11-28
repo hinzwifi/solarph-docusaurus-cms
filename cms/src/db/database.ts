@@ -178,14 +178,17 @@ export function initDatabase(dbPath: string): DbClient {
     CREATE TABLE IF NOT EXISTS comments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE,
       user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
       author_name TEXT NOT NULL,
       author_email TEXT NOT NULL DEFAULT '',
+      avatar_seed TEXT NOT NULL DEFAULT '',
       body TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('approved', 'pending', 'spam')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id);
+    CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id);
 
     CREATE TABLE IF NOT EXISTS analytics_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -205,6 +208,17 @@ export function initDatabase(dbPath: string): DbClient {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  // Safe additive migrations for existing SQLite databases
+  const commentCols = db
+    .prepare('PRAGMA table_info(comments)')
+    .all() as {name: string}[];
+  if (!commentCols.some((c) => c.name === 'parent_id')) {
+    db.exec('ALTER TABLE comments ADD COLUMN parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE;');
+  }
+  if (!commentCols.some((c) => c.name === 'avatar_seed')) {
+    db.exec("ALTER TABLE comments ADD COLUMN avatar_seed TEXT NOT NULL DEFAULT '';");
+  }
 
   seedDefaults(db);
   return db;

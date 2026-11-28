@@ -22,9 +22,11 @@ const permissionUpdateSchema = z.object({
 const commentCreateSchema = z.object({
   post_id: z.number().int().positive().optional(),
   post_slug: z.string().trim().min(1).optional(),
+  parent_id: z.number().int().positive().nullable().optional(),
   author_name: z.string().trim().min(1).max(80),
   author_email: z.string().trim().email().optional().or(z.literal('')),
-  body: z.string().trim().min(2).max(2000),
+  avatar_seed: z.string().trim().max(120).optional().default(''),
+  body: z.string().trim().min(1).max(2000),
 });
 
 const trackSchema = z.object({
@@ -135,13 +137,13 @@ export function createOpsRoutes(
           FROM comments c
           JOIN posts p ON p.id = c.post_id
           WHERE c.post_id = ?
-          ORDER BY c.created_at DESC
+          ORDER BY c.created_at ASC
         `
         : `
-          SELECT c.id, c.post_id, c.author_name, c.body, c.status, c.created_at
+          SELECT c.id, c.post_id, c.parent_id, c.author_name, c.avatar_seed, c.body, c.status, c.created_at
           FROM comments c
           WHERE c.post_id = ? AND c.status = 'approved'
-          ORDER BY c.created_at DESC
+          ORDER BY c.created_at ASC
         `;
       const comments = db.prepare(sql).all(resolvedPostId);
       res.json({comments, comments_enabled: commentsEnabled});
@@ -193,18 +195,33 @@ export function createOpsRoutes(
       return;
     }
 
+    if (d.parent_id) {
+      const parentComment = db
+        .prepare('SELECT id, post_id FROM comments WHERE id = ?')
+        .get(d.parent_id) as {id: number; post_id: number} | undefined;
+      if (!parentComment || parentComment.post_id !== post.id) {
+        res.status(400).json({error: 'Parent comment not found on this post.'});
+        return;
+      }
+    }
+
+    const authorName = req.user?.username || d.author_name;
+    const avatarSeed = d.avatar_seed || authorName;
+
     const info = db
       .prepare(
         `
-        INSERT INTO comments (post_id, user_id, author_name, author_email, body, status)
-        VALUES (?, ?, ?, ?, ?, 'approved')
+        INSERT INTO comments (post_id, parent_id, user_id, author_name, author_email, avatar_seed, body, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'approved')
       `,
       )
       .run(
         post.id,
+        d.parent_id ?? null,
         req.user?.id ?? null,
-        req.user?.username || d.author_name,
+        authorName,
         req.user?.email || d.author_email || '',
+        avatarSeed,
         d.body,
       );
 

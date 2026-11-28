@@ -20,6 +20,12 @@ const config: Config = {
 
   onBrokenLinks: 'throw',
 
+  markdown: {
+    hooks: {
+      onBrokenMarkdownImages: 'warn',
+    },
+  },
+
   i18n: {
     defaultLocale: 'en',
     locales: ['en'],

@@ -146,16 +146,31 @@ async function runTests() {
     assert.ok(searchRes.body.total >= 1);
     assert.ok(Array.isArray(searchRes.body.facets.contentTypes));
 
-    // 7. Per-post comments (enabled -> succeeds; disabled -> 403)
+    // 7. Per-post comments & threaded replies (enabled -> succeeds; disabled -> 403)
     const commentOk = await apiFetch('/comments', {
       method: 'POST',
       body: JSON.stringify({
         post_id: postId,
-        author_name: 'Juan',
+        author_name: 'SolarFinch-4821',
+        avatar_seed: 'seed-finch-1',
         body: 'Super helpful battery guide!',
       }),
     });
     assert.equal(commentOk.status, 201);
+    const parentCommentId = commentOk.body.comment.id as number;
+
+    const replyOk = await apiFetch('/comments', {
+      method: 'POST',
+      body: JSON.stringify({
+        post_id: postId,
+        parent_id: parentCommentId,
+        author_name: 'AmberKite-9102',
+        avatar_seed: 'seed-kite-2',
+        body: 'Agreed, 80% DoD works great!',
+      }),
+    });
+    assert.equal(replyOk.status, 201);
+    assert.equal(replyOk.body.comment.parent_id, parentCommentId);
 
     await apiFetch(
       `/posts/${postId}`,
