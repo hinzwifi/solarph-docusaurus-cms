@@ -479,6 +479,8 @@ export const api = {
     }>('/docusaurus/status'),
   rebuildDocusaurus: () =>
     request<{building: boolean}>('/docusaurus/rebuild', {method: 'POST'}),
+  cancelDocusaurusBuild: () =>
+    request<{building: boolean}>('/docusaurus/cancel', {method: 'POST'}),
 
   // Extra Power Features (#2-#20)
   createPreviewToken: (postId: number) =>

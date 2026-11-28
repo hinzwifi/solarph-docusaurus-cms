@@ -19,7 +19,7 @@ COPY docusaurus.config.ts sidebars.ts tsconfig.json site-branding.json ./
 COPY docs ./docs
 COPY src ./src
 COPY static ./static
-RUN npm run build
+RUN CI=true NODE_OPTIONS="--max-old-space-size=2048" npx docusaurus build --no-minify
 
 # Install CMS backend dependencies
 WORKDIR /app/cms

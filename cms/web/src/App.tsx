@@ -562,7 +562,14 @@ export default function App() {
 
           <div className="topBarActions">
             {docsBuilding ? (
-              <span className="badge badgeScheduled">Rebuilding docs...</span>
+              <button
+                type="button"
+                className="btn btnSm"
+                title="Click to view live build logs"
+                onClick={() => setShowBuildLogs((v) => !v)}
+              >
+                Rebuilding docs...
+              </button>
             ) : docsBuildError ? (
               <button
                 type="button"
@@ -629,13 +636,27 @@ export default function App() {
                     Live Docusaurus Build Log {docsBuilding ? '(Running...)' : '(Idle)'}
                   </strong>
                 </div>
-                <button
-                  type="button"
-                  className="btn btnSm"
-                  onClick={() => setShowBuildLogs(false)}
-                >
-                  Close
-                </button>
+                <div className="toolbar">
+                  {docsBuilding && user.role !== 'contributor' && (
+                    <button
+                      type="button"
+                      className="btn btnDanger btnSm"
+                      onClick={async () => {
+                        await api.cancelDocusaurusBuild();
+                        setDocsBuilding(false);
+                      }}
+                    >
+                      Cancel Build
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btnSm"
+                    onClick={() => setShowBuildLogs(false)}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
               <pre
                 style={{

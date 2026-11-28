@@ -92,6 +92,13 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
       res.status(202).json(builder.triggerRebuild());
     },
   );
+  app.post(
+    '/api/docusaurus/cancel',
+    requireRoles('admin', 'moderator'),
+    (_req, res) => {
+      res.json(builder.cancelBuild());
+    },
+  );
 
   // API Routes
   app.use('/api', createAuthRoutes(db, config));
