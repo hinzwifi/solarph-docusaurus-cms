@@ -294,4 +294,16 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  // Docusaurus live rebuild
+  docusaurusStatus: () =>
+    request<{
+      building: boolean;
+      queued: boolean;
+      lastStartedAt: string | null;
+      lastSuccessAt: string | null;
+      lastError: string | null;
+    }>('/docusaurus/status'),
+  rebuildDocusaurus: () =>
+    request<{building: boolean}>('/docusaurus/rebuild', {method: 'POST'}),
 };

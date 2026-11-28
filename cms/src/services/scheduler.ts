@@ -62,12 +62,14 @@ export function computeNextCronRun(cronExpr: string, fromDate = new Date()): str
 export class ContentScheduler {
   private readonly db: DbClient;
   private readonly docsDir: string;
+  private readonly onDocsChanged?: () => void;
   private timer: NodeJS.Timeout | null = null;
   private running = false;
 
-  constructor(db: DbClient, docsDir: string) {
+  constructor(db: DbClient, docsDir: string, onDocsChanged?: () => void) {
     this.db = db;
     this.docsDir = docsDir;
+    this.onDocsChanged = onDocsChanged;
   }
 
   start(intervalMs = 30000): void {
@@ -166,6 +168,10 @@ export class ContentScheduler {
           .run(nowIso, nextRun, job.id);
       }
       executed += 1;
+    }
+
+    if (executed > 0) {
+      this.onDocsChanged?.();
     }
 
     return executed;

@@ -5,13 +5,14 @@ import cors from 'cors';
 import express from 'express';
 import {loadConfig, type AppConfig} from './config.js';
 import {initDatabase, type DbClient} from './db/database.js';
-import {attachAuth, securityHeaders} from './middleware/security.js';
+import {attachAuth, requireAuth, requireRoles, securityHeaders} from './middleware/security.js';
 import {createAuthRoutes} from './routes/authRoutes.js';
 import {createContentRoutes} from './routes/contentRoutes.js';
 import {createMediaRoutes} from './routes/mediaRoutes.js';
 import {createOpsRoutes} from './routes/opsRoutes.js';
 import {createScheduleRoutes} from './routes/scheduleRoutes.js';
 import {purgeExpiredSessions} from './services/auth.js';
+import {DocusaurusBuilder} from './services/docusaurusBuilder.js';
 import {importExistingDocs} from './services/docusaurusSync.js';
 import {ContentScheduler} from './services/scheduler.js';
 import {StorageService} from './services/storage.js';
@@ -20,6 +21,7 @@ export interface CmsAppInstance {
   app: express.Express;
   db: DbClient;
   scheduler: ContentScheduler;
+  builder: DocusaurusBuilder;
   config: AppConfig;
   close: () => void;
 }
@@ -28,7 +30,14 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   const config: AppConfig = {...loadConfig(), ...customConfig};
   const db = initDatabase(config.dbPath);
   const storage = new StorageService(config);
-  const scheduler = new ContentScheduler(db, config.docsDir);
+  const builder = new DocusaurusBuilder(
+    config.repoRoot,
+    config.nodeEnv !== 'test',
+  );
+  const triggerDocsRebuild = () => {
+    builder.triggerRebuild();
+  };
+  const scheduler = new ContentScheduler(db, config.docsDir, triggerDocsRebuild);
 
   // Import existing Docusaurus markdown/MDX files into SQLite on startup
   importExistingDocs(db, config.docsDir);
@@ -63,9 +72,21 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     });
   });
 
+  // Docusaurus live rebuild status & manual trigger
+  app.get('/api/docusaurus/status', requireAuth, (_req, res) => {
+    res.json(builder.getStatus());
+  });
+  app.post(
+    '/api/docusaurus/rebuild',
+    requireRoles('admin', 'moderator'),
+    (_req, res) => {
+      res.status(202).json(builder.triggerRebuild());
+    },
+  );
+
   // API Routes
   app.use('/api', createAuthRoutes(db, config));
-  app.use('/api', createContentRoutes(db, config));
+  app.use('/api', createContentRoutes(db, config, triggerDocsRebuild));
   app.use('/api', createMediaRoutes(db, storage));
   app.use('/api', createScheduleRoutes(db, scheduler));
   app.use('/api', createOpsRoutes(db, storage));
@@ -82,22 +103,26 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     });
   }
 
-  // Serve built Docusaurus site at root (/)
-  if (fs.existsSync(config.docusaurusBuildDir)) {
-    app.use('/', express.static(config.docusaurusBuildDir));
-    app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api') || req.path.startsWith('/admin')) {
-        next();
-        return;
-      }
-      const indexHtml = path.join(config.docusaurusBuildDir, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-        return;
-      }
+  // Serve built Docusaurus site at root (/) with fresh revalidation
+  app.use('/', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
       next();
-    });
-  }
+      return;
+    }
+    express.static(config.docusaurusBuildDir, {maxAge: 0})(req, res, next);
+  });
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
+      next();
+      return;
+    }
+    const indexHtml = path.join(config.docusaurusBuildDir, 'index.html');
+    if (fs.existsSync(indexHtml)) {
+      res.sendFile(indexHtml);
+      return;
+    }
+    next();
+  });
 
   // Fallback JSON 404 for unknown /api routes
   app.use('/api/*', (_req, res) => {
@@ -105,11 +130,12 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   });
 
   const close = () => {
+    builder.stop();
     scheduler.stop();
     db.close();
   };
 
-  return {app, db, scheduler, config, close};
+  return {app, db, scheduler, builder, config, close};
 }
 
 // Start HTTP server when invoked directly

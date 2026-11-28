@@ -47,6 +47,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV CMS_PORT=4000
 
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/docusaurus.config.ts ./docusaurus.config.ts
+COPY --from=builder /app/sidebars.ts ./sidebars.ts
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --from=builder /app/src ./src
+COPY --from=builder /app/static ./static
 COPY --from=builder /app/build ./build
 COPY --from=builder /app/docs ./docs
 COPY --from=builder /app/cms/package.json ./cms/package.json

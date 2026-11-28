@@ -68,7 +68,11 @@ function sanitizeFtsQuery(input: string): string {
   return tokens.map((t) => `"${t}"*`).join(' ');
 }
 
-export function createContentRoutes(db: DbClient, config: AppConfig): Router {
+export function createContentRoutes(
+  db: DbClient,
+  config: AppConfig,
+  onDocsChanged?: () => void,
+): Router {
   const router = Router();
 
   // --- Content Types (Configurable) ---
@@ -379,6 +383,7 @@ export function createContentRoutes(db: DbClient, config: AppConfig): Router {
           syncedPath,
           postId,
         );
+        onDocsChanged?.();
       }
 
       const created = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId);
@@ -484,6 +489,10 @@ export function createContentRoutes(db: DbClient, config: AppConfig): Router {
     if (nextStatus === 'published') {
       const syncedPath = syncPostToDocusaurus(config.docsDir, updatedRecord);
       db.prepare('UPDATE posts SET file_path = ? WHERE id = ?').run(syncedPath, id);
+      onDocsChanged?.();
+    } else if (existing.status === 'published' && existing.file_path) {
+      removePostFromDocusaurus(config.docsDir, existing.file_path);
+      onDocsChanged?.();
     }
 
     const updated = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
@@ -560,6 +569,7 @@ export function createContentRoutes(db: DbClient, config: AppConfig): Router {
         post.status = 'published';
         const syncedPath = syncPostToDocusaurus(config.docsDir, post);
         db.prepare('UPDATE posts SET file_path = ? WHERE id = ?').run(syncedPath, id);
+        onDocsChanged?.();
       }
 
       res.json({post: db.prepare('SELECT * FROM posts WHERE id = ?').get(id)});
@@ -594,6 +604,7 @@ export function createContentRoutes(db: DbClient, config: AppConfig): Router {
     db.prepare('DELETE FROM posts WHERE id = ?').run(id);
     if (existing.file_path) {
       removePostFromDocusaurus(config.docsDir, existing.file_path);
+      onDocsChanged?.();
     }
     res.json({ok: true});
   });

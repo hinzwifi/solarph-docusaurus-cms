@@ -88,6 +88,30 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('');
   const [editingPost, setEditingPost] = useState<Post | null | 'new'>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [docsBuilding, setDocsBuilding] = useState(false);
+  const [docsBuildError, setDocsBuildError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const st = await api.docusaurusStatus();
+        if (!active) return;
+        setDocsBuilding(st.building);
+        setDocsBuildError(st.lastError);
+        timer = window.setTimeout(poll, st.building ? 2000 : 12000);
+      } catch {
+        // ignore transient poll errors
+      }
+    };
+    void poll();
+    return () => {
+      active = false;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [user, editingPost]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -415,6 +439,26 @@ export default function App() {
           </div>
 
           <div className="topBarActions">
+            {docsBuilding ? (
+              <span className="badge badgeScheduled">Rebuilding docs...</span>
+            ) : docsBuildError ? (
+              <span className="badge badgeRejected" title={docsBuildError}>
+                Build error
+              </span>
+            ) : null}
+            {user.role !== 'contributor' && (
+              <button
+                type="button"
+                className="btn btnSm"
+                disabled={docsBuilding}
+                onClick={async () => {
+                  setDocsBuilding(true);
+                  await api.rebuildDocusaurus();
+                }}
+              >
+                Rebuild Docs
+              </button>
+            )}
             <a href="/" className="btn btnSm" target="_blank" rel="noreferrer">
               View Docs
             </a>
