@@ -1,11 +1,20 @@
+# syntax=docker/dockerfile:1.7
+
 # Stage 1: Build Docusaurus static site + CMS backend + CMS frontend
 FROM node:24-slim AS builder
+
+ENV NODE_OPTIONS="--dns-result-order=ipv4first"
+ENV NPM_CONFIG_MAXSOCKETS="5"
+ENV NPM_CONFIG_FETCH_RETRIES="5"
+ENV NPM_CONFIG_FETCH_RETRY_MINTIMEOUT="20000"
+ENV NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT="120000"
 
 WORKDIR /app
 
 # Install Docusaurus dependencies & build docs
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund --prefer-offline
 COPY docusaurus.config.ts sidebars.ts tsconfig.json ./
 COPY docs ./docs
 COPY src ./src
@@ -15,12 +24,14 @@ RUN npm run build
 # Install CMS backend dependencies
 WORKDIR /app/cms
 COPY cms/package.json cms/package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund --prefer-offline
 
 # Install CMS frontend dependencies
 WORKDIR /app/cms/web
 COPY cms/web/package.json cms/web/package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund --prefer-offline
 
 # Copy CMS source and build both backend + frontend SPA
 WORKDIR /app/cms
