@@ -253,6 +253,43 @@ export function initDatabase(dbPath: string): DbClient {
       UNIQUE(post_id, voter_seed)
     );
     CREATE INDEX IF NOT EXISTS idx_feedback_post ON post_feedback(post_id);
+
+    CREATE TABLE IF NOT EXISTS muted_seeds (
+      seed TEXT PRIMARY KEY,
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS redirects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_path TEXT NOT NULL UNIQUE,
+      to_path TEXT NOT NULL,
+      status_code INTEGER NOT NULL DEFAULT 301,
+      hits INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS post_templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      description TEXT NOT NULL DEFAULT '',
+      content_type_id INTEGER REFERENCES content_types(id) ON DELETE SET NULL,
+      body_mdx TEXT NOT NULL DEFAULT '',
+      frontmatter_json TEXT NOT NULL DEFAULT '{}',
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS api_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      key_prefix TEXT NOT NULL,
+      key_digest TEXT NOT NULL UNIQUE,
+      scopes TEXT NOT NULL DEFAULT 'read',
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      last_used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   // Safe additive migrations for existing SQLite databases
@@ -273,6 +310,43 @@ export function initDatabase(dbPath: string): DbClient {
   if (!ctCols.some((c) => c.name === 'position')) {
     db.exec('ALTER TABLE content_types ADD COLUMN position INTEGER NOT NULL DEFAULT 0;');
     db.exec('UPDATE content_types SET position = id + 1 WHERE position = 0;');
+  }
+
+  // Additive migrations for 2FA, sessions metadata, comment moderation & preview tokens
+  const userCols = db.prepare('PRAGMA table_info(users)').all() as {name: string}[];
+  if (!userCols.some((c) => c.name === 'totp_secret')) {
+    db.exec('ALTER TABLE users ADD COLUMN totp_secret TEXT;');
+  }
+  if (!userCols.some((c) => c.name === 'totp_enabled')) {
+    db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  const sessCols = db.prepare('PRAGMA table_info(sessions)').all() as {name: string}[];
+  if (!sessCols.some((c) => c.name === 'user_agent')) {
+    db.exec("ALTER TABLE sessions ADD COLUMN user_agent TEXT NOT NULL DEFAULT '';");
+  }
+  if (!sessCols.some((c) => c.name === 'ip_address')) {
+    db.exec("ALTER TABLE sessions ADD COLUMN ip_address TEXT NOT NULL DEFAULT '';");
+  }
+
+  if (!commentCols.some((c) => c.name === 'is_pinned')) {
+    db.exec('ALTER TABLE comments ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!commentCols.some((c) => c.name === 'is_staff')) {
+    db.exec('ALTER TABLE comments ADD COLUMN is_staff INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!commentCols.some((c) => c.name === 'report_count')) {
+    db.exec('ALTER TABLE comments ADD COLUMN report_count INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  const postCols = db.prepare('PRAGMA table_info(posts)').all() as {name: string}[];
+  if (!postCols.some((c) => c.name === 'preview_token')) {
+    db.exec('ALTER TABLE posts ADD COLUMN preview_token TEXT;');
+  }
+
+  const mediaCols = db.prepare('PRAGMA table_info(media)').all() as {name: string}[];
+  if (!mediaCols.some((c) => c.name === 'thumb_url')) {
+    db.exec("ALTER TABLE media ADD COLUMN thumb_url TEXT NOT NULL DEFAULT '';");
   }
 
   seedDefaults(db);

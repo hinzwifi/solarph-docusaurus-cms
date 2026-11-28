@@ -3,5 +3,29 @@
   "tagline": "A practical, beginner-friendly guide to home solar in the Philippines",
   "navbarTitle": "SolarPH Handbook",
   "logoUrl": "img/logo.svg",
-  "footerCopyright": "Copyright © 2026 SolarPH Handbook. Built with Docusaurus."
+  "footerCopyright": "Copyright © 2026 SolarPH Handbook. Built with Docusaurus.",
+  "primaryColor": "#2e8555",
+  "defaultColorMode": "light",
+  "announcementEnabled": false,
+  "announcementText": "",
+  "announcementBg": "#2e8555",
+  "announcementTextColor": "#ffffff",
+  "heroPrimaryBtnLabel": "Read the Handbook",
+  "heroPrimaryBtnTo": "/docs/intro",
+  "heroSecondaryBtnLabel": "Try Sizing Calculator",
+  "heroSecondaryBtnTo": "/docs/start-here/sizing-your-system",
+  "featureCards": [
+    {
+      "title": "1. Start & Size Right",
+      "description": "Compare Grid-Tie, Hybrid, and Off-Grid setups, understand Meralco vs. Provincial ECs, and size your kWp and battery with our interactive calculator."
+    },
+    {
+      "title": "2. Pick Reliable Hardware",
+      "description": "Vendor-neutral guides on Solis, Deye, Growatt, Luxpower inverters, LiFePO4 batteries (Dyness, Pylontech, LVTopsun), and Tier-1 N-type panels."
+    },
+    {
+      "title": "3. Permits, Costs & Safety",
+      "description": "2026 Philippine peso benchmarks, contractor vetting, PEC safety checklists, net-metering timelines, grounding, SPDs, and BMS configuration."
+    }
+  ]
 }

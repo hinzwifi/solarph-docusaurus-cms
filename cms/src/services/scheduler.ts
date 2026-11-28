@@ -1,3 +1,6 @@
+import {execFile} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import type {DbClient} from '../db/database.js';
 import {
   removePostFromDocusaurus,
@@ -63,13 +66,24 @@ export class ContentScheduler {
   private readonly db: DbClient;
   private readonly docsDir: string;
   private readonly onDocsChanged?: () => void;
+  private readonly dbPath?: string;
+  private readonly repoRoot?: string;
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  private lastBackupDay = '';
 
-  constructor(db: DbClient, docsDir: string, onDocsChanged?: () => void) {
+  constructor(
+    db: DbClient,
+    docsDir: string,
+    onDocsChanged?: () => void,
+    dbPath?: string,
+    repoRoot?: string,
+  ) {
     this.db = db;
     this.docsDir = docsDir;
     this.onDocsChanged = onDocsChanged;
+    this.dbPath = dbPath;
+    this.repoRoot = repoRoot;
   }
 
   start(intervalMs = 30000): void {
@@ -174,6 +188,52 @@ export class ContentScheduler {
       this.onDocsChanged?.();
     }
 
+    this.maybeRunDailyBackup();
+
     return executed;
+  }
+
+  private maybeRunDailyBackup(): void {
+    if (!this.dbPath || !this.repoRoot || this.dbPath === ':memory:') return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.lastBackupDay === today) return;
+
+    const setting = this.db
+      .prepare("SELECT value_json FROM cms_settings WHERE key = 'auto_backup_enabled'")
+      .get() as {value_json: string} | undefined;
+    if (setting?.value_json !== 'true' && setting?.value_json !== '"true"') return;
+
+    const backupsDir = path.join(path.dirname(this.dbPath), 'backups');
+    const filename = `auto-backup-${today}.tar.gz`;
+    const archivePath = path.join(backupsDir, filename);
+    this.lastBackupDay = today;
+
+    if (fs.existsSync(archivePath)) return;
+    fs.mkdirSync(backupsDir, {recursive: true});
+
+    const args = ['-czf', archivePath, '-C', path.dirname(this.dbPath), path.basename(this.dbPath)];
+    if (fs.existsSync(this.docsDir)) {
+      args.push('-C', path.dirname(this.docsDir), path.basename(this.docsDir));
+    }
+    const brandingPath = path.join(this.repoRoot, 'site-branding.json');
+    if (fs.existsSync(brandingPath)) {
+      args.push('-C', this.repoRoot, 'site-branding.json');
+    }
+
+    execFile('tar', args, (err) => {
+      if (err) return;
+      try {
+        const autoFiles = fs
+          .readdirSync(backupsDir)
+          .filter((f) => f.startsWith('auto-backup-') && f.endsWith('.tar.gz'))
+          .sort()
+          .reverse();
+        for (const old of autoFiles.slice(7)) {
+          fs.unlinkSync(path.join(backupsDir, old));
+        }
+      } catch {
+        // Ignore prune errors
+      }
+    });
   }
 }

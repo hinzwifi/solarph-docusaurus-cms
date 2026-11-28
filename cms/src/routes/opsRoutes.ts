@@ -8,6 +8,7 @@ import {z} from 'zod';
 import type {AppConfig} from '../config.js';
 import type {DbClient} from '../db/database.js';
 import {
+  createAuthRateLimiter,
   requireAuth,
   requireRoles,
   type AuthedRequest,
@@ -157,12 +158,13 @@ export function createOpsRoutes(
           ORDER BY c.created_at ASC
         `
         : `
-          SELECT c.id, c.post_id, c.parent_id, c.author_name, c.avatar_seed, c.body, c.status, c.created_at,
+          SELECT c.id, c.post_id, c.parent_id, c.author_name, c.avatar_seed, c.body, c.status,
+                 c.is_pinned, c.is_staff, c.report_count, c.created_at,
                  (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.id) as like_count,
                  EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = c.id AND cl.voter_seed = ?) as liked_by_me
           FROM comments c
           WHERE c.post_id = ? AND c.status = 'approved'
-          ORDER BY c.created_at ASC
+          ORDER BY c.is_pinned DESC, c.created_at ASC
         `;
       const comments = db.prepare(sql).all(voterSeed, resolvedPostId);
       res.json({comments, comments_enabled: commentsEnabled});
@@ -189,7 +191,9 @@ export function createOpsRoutes(
     res.json({comments: allComments});
   });
 
-  router.post('/comments', (req: AuthedRequest, res) => {
+  const commentLimiter = createAuthRateLimiter(12, 10 * 60 * 1000);
+
+  router.post('/comments', commentLimiter, (req: AuthedRequest, res) => {
     const parsed = commentCreateSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({error: parsed.error.issues[0]?.message || 'Invalid comment.'});
@@ -215,6 +219,45 @@ export function createOpsRoutes(
       return;
     }
 
+    const authorName = req.user?.username || d.author_name;
+    const avatarSeed = d.avatar_seed || authorName;
+    const isStaff =
+      req.user && (req.user.role === 'admin' || req.user.role === 'moderator') ? 1 : 0;
+
+    // Check muted anonymous device seeds
+    if (!isStaff) {
+      const muted = db
+        .prepare('SELECT seed FROM muted_seeds WHERE seed = ?')
+        .get(avatarSeed);
+      if (muted) {
+        res.status(403).json({error: 'Commenting has been restricted for this device.'});
+        return;
+      }
+    }
+
+    // Check optional spam keyword filter from CMS settings
+    let commentStatus: 'approved' | 'pending' = 'approved';
+    if (!isStaff) {
+      const spamRow = db
+        .prepare("SELECT value_json FROM cms_settings WHERE key = 'moderation'")
+        .get() as {value_json: string} | undefined;
+      if (spamRow) {
+        try {
+          const modCfg = JSON.parse(spamRow.value_json) as {spamKeywords?: string};
+          const words = (modCfg.spamKeywords || '')
+            .split(',')
+            .map((w) => w.trim().toLowerCase())
+            .filter(Boolean);
+          const lowerBody = d.body.toLowerCase();
+          if (words.some((w) => lowerBody.includes(w))) {
+            commentStatus = 'pending';
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     if (d.parent_id) {
       const parentComment = db
         .prepare('SELECT id, post_id FROM comments WHERE id = ?')
@@ -225,14 +268,11 @@ export function createOpsRoutes(
       }
     }
 
-    const authorName = req.user?.username || d.author_name;
-    const avatarSeed = d.avatar_seed || authorName;
-
     const info = db
       .prepare(
         `
-        INSERT INTO comments (post_id, parent_id, user_id, author_name, author_email, avatar_seed, body, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'approved')
+        INSERT INTO comments (post_id, parent_id, user_id, author_name, author_email, avatar_seed, body, status, is_staff)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       )
       .run(
@@ -243,6 +283,8 @@ export function createOpsRoutes(
         req.user?.email || d.author_email || '',
         avatarSeed,
         d.body,
+        commentStatus,
+        isStaff,
       );
 
     db.prepare(
@@ -730,12 +772,27 @@ export function createOpsRoutes(
     }
 
     if (body.branding && typeof body.branding === 'object') {
+      const b = body.branding as Record<string, string>;
       const brandingPath = path.join(config.repoRoot, 'site-branding.json');
       fs.writeFileSync(
         brandingPath,
         `${JSON.stringify(body.branding, null, 2)}\n`,
         'utf-8',
       );
+      // #11 Sync brand primary color to Docusaurus custom.css if provided
+      if (b.primaryColor && /^#[0-9a-fA-F]{6}$/.test(b.primaryColor)) {
+        const customCssPath = path.join(config.repoRoot, 'src', 'css', 'custom.css');
+        if (fs.existsSync(customCssPath)) {
+          const css = fs.readFileSync(customCssPath, 'utf-8');
+          const markerStart = '/* CMS-BRAND-START */';
+          const markerEnd = '/* CMS-BRAND-END */';
+          const block = `${markerStart}\n:root { --ifm-color-primary: ${b.primaryColor}; --ifm-color-primary-dark: ${b.primaryColor}; --ifm-color-primary-darker: ${b.primaryColor}; }\n${markerEnd}`;
+          const nextCss = css.includes(markerStart)
+            ? css.replace(new RegExp(`${markerStart}[\\s\\S]*?${markerEnd}`), block)
+            : `${css.trimEnd()}\n\n${block}\n`;
+          fs.writeFileSync(customCssPath, nextCss, 'utf-8');
+        }
+      }
       onDocsChanged?.();
     }
 

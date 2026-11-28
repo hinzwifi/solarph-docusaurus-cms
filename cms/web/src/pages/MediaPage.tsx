@@ -21,6 +21,7 @@ export default function MediaPage({user}: Props) {
   }>({active: 'local', configured: {local: true, s3: false, r2: false}});
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [providerFilter, setProviderFilter] = useState('');
+  const [unusedOnly, setUnusedOnly] = useState(false);
   const [uploadProvider, setUploadProvider] = useState('local');
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -30,6 +31,11 @@ export default function MediaPage({user}: Props) {
 
   async function load() {
     try {
+      if (unusedOnly && user.role !== 'contributor') {
+        const res = await api.listUnusedMedia();
+        setItems(res.unused);
+        return;
+      }
       const params = new URLSearchParams();
       if (providerFilter) params.set('provider', providerFilter);
       const res = await api.listMedia(params);
@@ -42,7 +48,7 @@ export default function MediaPage({user}: Props) {
 
   useEffect(() => {
     void load();
-  }, [providerFilter]);
+  }, [providerFilter, unusedOnly]);
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -113,13 +119,37 @@ export default function MediaPage({user}: Props) {
               className="select"
               style={{width: 'auto'}}
               value={providerFilter}
-              onChange={(e) => setProviderFilter(e.target.value)}
+              onChange={(e) => {
+                setUnusedOnly(false);
+                setProviderFilter(e.target.value);
+              }}
             >
               <option value="">All Storage Providers</option>
               <option value="local">Local</option>
               <option value="s3">AWS S3</option>
               <option value="r2">Cloudflare R2</option>
             </select>
+            {user.role !== 'contributor' && (
+              <button
+                type="button"
+                className={`btn btnSm ${unusedOnly ? 'btnPrimary' : ''}`}
+                onClick={() => {
+                  setSelectedIds([]);
+                  setUnusedOnly((v) => !v);
+                }}
+              >
+                {unusedOnly ? 'Showing Unused Only' : 'Find Unused Media'}
+              </button>
+            )}
+            {user.role !== 'contributor' && unusedOnly && items.length > 0 && (
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={() => setSelectedIds(items.map((i) => i.id))}
+              >
+                Select All Unused ({items.length})
+              </button>
+            )}
             {user.role !== 'contributor' && selectedIds.length > 0 && (
               <button
                 type="button"
@@ -186,7 +216,11 @@ export default function MediaPage({user}: Props) {
               >
                 <div className="mediaThumb">
                   {isImage ? (
-                    <img src={item.url} alt={item.alt_text || item.original_name} />
+                    <img
+                      src={item.thumb_url || item.url}
+                      alt={item.alt_text || item.original_name}
+                      loading="lazy"
+                    />
                   ) : (
                     <FileText size={32} color="var(--text-muted)" />
                   )}

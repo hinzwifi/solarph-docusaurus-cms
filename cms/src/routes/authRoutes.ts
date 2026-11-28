@@ -10,11 +10,17 @@ import {
 } from '../middleware/security.js';
 import {
   createSession,
+  digestSessionToken,
   hashUserSecret,
   revokeSession,
   verifyUserSecret,
 } from '../services/auth.js';
 import {recordAudit} from '../services/audit.js';
+import {
+  buildTotpQrDataUrl,
+  generateTotpSecret,
+  verifyTotpCode,
+} from '../services/totp.js';
 
 const registerSchema = z.object({
   username: z
@@ -30,6 +36,7 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   identifier: z.string().trim().min(1),
   password: z.string().min(1),
+  totpCode: z.string().trim().optional(),
 });
 
 const roleSchema = z.object({
@@ -129,12 +136,12 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
       return;
     }
 
-    const {identifier, password} = parsed.data;
+    const {identifier, password, totpCode} = parsed.data;
     const lower = identifier.toLowerCase();
     const userRow = db
       .prepare(
         `
-        SELECT id, username, email, password_hash, role, is_active, created_at
+        SELECT id, username, email, password_hash, role, is_active, totp_secret, totp_enabled, created_at
         FROM users
         WHERE lower(email) = ? OR lower(username) = ?
       `,
@@ -147,6 +154,8 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
           password_hash: string;
           role: UserRole;
           is_active: number;
+          totp_secret: string | null;
+          totp_enabled: number;
           created_at: string;
         }
       | undefined;
@@ -162,7 +171,21 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
       return;
     }
 
-    const session = createSession(db, userRow.id, config.sessionTtlHours);
+    if (userRow.totp_enabled && userRow.totp_secret) {
+      if (!totpCode) {
+        res.status(200).json({requires2fa: true});
+        return;
+      }
+      if (!verifyTotpCode(userRow.totp_secret, totpCode)) {
+        res.status(401).json({error: 'Invalid 2FA authenticator code.'});
+        return;
+      }
+    }
+
+    const session = createSession(db, userRow.id, config.sessionTtlHours, {
+      userAgent: req.headers['user-agent'] || '',
+      ipAddress: req.ip || '',
+    });
     res.cookie('cms_session', session.token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -202,10 +225,110 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
       )
       .all(req.user!.role);
 
+    const totpRow = db
+      .prepare('SELECT totp_enabled FROM users WHERE id = ?')
+      .get(req.user!.id) as {totp_enabled: number} | undefined;
+
     res.json({
-      user: req.user,
+      user: {...req.user, totp_enabled: Boolean(totpRow?.totp_enabled)},
       permissions,
     });
+  });
+
+  // --- Two-Factor Authentication (TOTP) ---
+  router.post('/auth/2fa/setup', requireAuth, async (req: AuthedRequest, res) => {
+    const secret = generateTotpSecret();
+    db.prepare('UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?').run(
+      secret,
+      req.user!.id,
+    );
+    const qr = await buildTotpQrDataUrl(req.user!.username, secret);
+    res.json({secret, ...qr});
+  });
+
+  router.post('/auth/2fa/enable', requireAuth, (req: AuthedRequest, res) => {
+    const code = String(req.body?.code || '');
+    const row = db
+      .prepare('SELECT totp_secret FROM users WHERE id = ?')
+      .get(req.user!.id) as {totp_secret: string | null} | undefined;
+    if (!row?.totp_secret || !verifyTotpCode(row.totp_secret, code)) {
+      res.status(400).json({error: 'Invalid 6-digit authenticator code.'});
+      return;
+    }
+    db.prepare('UPDATE users SET totp_enabled = 1 WHERE id = ?').run(req.user!.id);
+    recordAudit(db, req.user, 'auth.2fa_enabled', 'user', req.user!.id, 'Enabled TOTP 2FA');
+    res.json({ok: true});
+  });
+
+  router.post('/auth/2fa/disable', requireAuth, async (req: AuthedRequest, res) => {
+    const password = String(req.body?.password || '');
+    const row = db
+      .prepare('SELECT password_hash FROM users WHERE id = ?')
+      .get(req.user!.id) as {password_hash: string} | undefined;
+    if (!row || !(await verifyUserSecret(row.password_hash, password))) {
+      res.status(401).json({error: 'Incorrect password.'});
+      return;
+    }
+    db.prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?').run(
+      req.user!.id,
+    );
+    recordAudit(db, req.user, 'auth.2fa_disabled', 'user', req.user!.id, 'Disabled TOTP 2FA');
+    res.json({ok: true});
+  });
+
+  // --- Active Sessions Manager ---
+  router.get('/auth/sessions', requireAuth, (req: AuthedRequest, res) => {
+    const currentDigest = req.sessionToken ? digestSessionToken(req.sessionToken) : '';
+    const rows = db
+      .prepare(
+        `
+        SELECT id, token_digest, user_agent, ip_address, expires_at, created_at
+        FROM sessions
+        WHERE user_id = ? AND expires_at > ?
+        ORDER BY created_at DESC
+      `,
+      )
+      .all(req.user!.id, new Date().toISOString()) as {
+      id: number;
+      token_digest: string;
+      user_agent: string;
+      ip_address: string;
+      expires_at: string;
+      created_at: string;
+    }[];
+
+    res.json({
+      sessions: rows.map((r) => ({
+        id: r.id,
+        user_agent: r.user_agent || 'Unknown device',
+        ip_address: r.ip_address || '',
+        expires_at: r.expires_at,
+        created_at: r.created_at,
+        is_current: r.token_digest === currentDigest,
+      })),
+    });
+  });
+
+  router.delete('/auth/sessions/:id', requireAuth, (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    db.prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?').run(id, req.user!.id);
+    res.json({ok: true});
+  });
+
+  router.post('/auth/sessions/revoke-others', requireAuth, (req: AuthedRequest, res) => {
+    const currentDigest = req.sessionToken ? digestSessionToken(req.sessionToken) : '';
+    const info = db
+      .prepare('DELETE FROM sessions WHERE user_id = ? AND token_digest != ?')
+      .run(req.user!.id, currentDigest);
+    recordAudit(
+      db,
+      req.user,
+      'auth.sessions_revoked',
+      'user',
+      req.user!.id,
+      `Signed out ${info.changes} other session(s)`,
+    );
+    res.json({ok: true, revoked: info.changes});
   });
 
   // User management (hide email from moderators; only admins see emails)

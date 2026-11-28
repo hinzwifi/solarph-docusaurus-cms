@@ -100,8 +100,8 @@ export function createMediaRoutes(
               `
               INSERT INTO media (
                 filename, original_name, mime_type, size_bytes,
-                storage_provider, storage_key, url, alt_text, uploaded_by
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                storage_provider, storage_key, url, thumb_url, alt_text, uploaded_by
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `,
             )
             .run(
@@ -112,6 +112,7 @@ export function createMediaRoutes(
               stored.provider,
               stored.storageKey,
               stored.url,
+              stored.thumbUrl,
               file.originalname.replace(/\.[^.]+$/, ''),
               req.user!.id,
             );

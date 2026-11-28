@@ -10,6 +10,12 @@ interface SiteBranding {
   navbarTitle: string;
   logoUrl: string;
   footerCopyright: string;
+  primaryColor?: string;
+  defaultColorMode?: 'light' | 'dark';
+  announcementEnabled?: boolean;
+  announcementText?: string;
+  announcementBg?: string;
+  announcementTextColor?: string;
 }
 
 const defaultBranding: SiteBranding = {
@@ -18,6 +24,11 @@ const defaultBranding: SiteBranding = {
   navbarTitle: 'SolarPH Handbook',
   logoUrl: 'img/logo.svg',
   footerCopyright: `Copyright © ${new Date().getFullYear()} SolarPH Handbook. Built with Docusaurus.`,
+  defaultColorMode: 'light',
+  announcementEnabled: false,
+  announcementText: '',
+  announcementBg: '#2e8555',
+  announcementTextColor: '#ffffff',
 };
 
 let branding: SiteBranding = defaultBranding;
@@ -31,6 +42,12 @@ try {
       navbarTitle: parsed.navbarTitle?.trim() || parsed.title?.trim() || defaultBranding.navbarTitle,
       logoUrl: parsed.logoUrl?.trim() || defaultBranding.logoUrl,
       footerCopyright: parsed.footerCopyright?.trim() || defaultBranding.footerCopyright,
+      primaryColor: parsed.primaryColor?.trim(),
+      defaultColorMode: parsed.defaultColorMode === 'dark' ? 'dark' : 'light',
+      announcementEnabled: Boolean(parsed.announcementEnabled),
+      announcementText: parsed.announcementText?.trim() || '',
+      announcementBg: parsed.announcementBg?.trim() || '#2e8555',
+      announcementTextColor: parsed.announcementTextColor?.trim() || '#ffffff',
     };
   }
 } catch {
@@ -56,10 +73,13 @@ const config: Config = {
   onBrokenLinks: 'warn',
 
   markdown: {
+    mermaid: true,
     hooks: {
       onBrokenMarkdownImages: 'warn',
     },
   },
+
+  themes: ['@docusaurus/theme-mermaid'],
 
   i18n: {
     defaultLocale: 'en',
@@ -82,7 +102,19 @@ const config: Config = {
   ],
 
   themeConfig: {
+    ...(branding.announcementEnabled && branding.announcementText
+      ? {
+          announcementBar: {
+            id: 'cms_announcement',
+            content: branding.announcementText,
+            backgroundColor: branding.announcementBg || '#2e8555',
+            textColor: branding.announcementTextColor || '#ffffff',
+            isCloseable: true,
+          },
+        }
+      : {}),
     colorMode: {
+      defaultMode: branding.defaultColorMode || 'light',
       respectPrefersColorScheme: true,
     },
     navbar: {
@@ -157,6 +189,10 @@ const config: Config = {
             {
               label: 'Grounding, SPDs & BMS',
               to: '/docs/troubleshooting-and-faqs/grounding-spd-and-bms',
+            },
+            {
+              label: 'RSS Feed',
+              href: 'pathname:///rss.xml',
             },
           ],
         },

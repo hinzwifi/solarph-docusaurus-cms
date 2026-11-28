@@ -13,6 +13,7 @@ export interface UploadedObject {
   filename: string;
   storageKey: string;
   url: string;
+  thumbUrl: string;
   provider: StorageProviderType;
   mimeType: string;
   sizeBytes: number;
@@ -120,11 +121,13 @@ export class StorageService {
     let finalMime = mimeType;
     let finalName = originalName;
 
-    // Auto-optimize raster PNG/JPEG uploads into WebP (max 1600px wide)
+    // Auto-optimize raster PNG/JPEG/WebP uploads: strip EXIF via rotate() and convert to WebP (max 1600px wide) + 400px mobile thumb
+    let thumbBuffer: Buffer | null = null;
     if (
       mimeType === 'image/png' ||
       mimeType === 'image/jpeg' ||
-      mimeType === 'image/jpg'
+      mimeType === 'image/jpg' ||
+      mimeType === 'image/webp'
     ) {
       try {
         finalBuffer = await sharp(buffer)
@@ -132,11 +135,17 @@ export class StorageService {
           .resize({width: 1600, withoutEnlargement: true})
           .webp({quality: 82})
           .toBuffer();
+        thumbBuffer = await sharp(buffer)
+          .rotate()
+          .resize({width: 400, withoutEnlargement: true})
+          .webp({quality: 75})
+          .toBuffer();
         finalMime = 'image/webp';
-        finalName = originalName.replace(/\.(png|jpe?g)$/i, '.webp');
+        finalName = originalName.replace(/\.(png|jpe?g|webp)$/i, '.webp');
       } catch {
         // Fallback to original buffer if image cannot be decoded
         finalBuffer = buffer;
+        thumbBuffer = null;
         finalMime = mimeType;
         finalName = originalName;
       }
@@ -161,10 +170,12 @@ export class StorageService {
       const baseUrl =
         this.config.s3.publicUrl ||
         `https://${this.config.s3.bucket}.s3.${this.config.s3.region}.amazonaws.com`;
+      const fullUrl = `${baseUrl.replace(/\/$/, '')}/${storageKey}`;
       return {
         filename,
         storageKey,
-        url: `${baseUrl.replace(/\/$/, '')}/${storageKey}`,
+        url: fullUrl,
+        thumbUrl: fullUrl,
         provider: 's3',
         mimeType: finalMime,
         sizeBytes: finalBuffer.length,
@@ -190,10 +201,12 @@ export class StorageService {
         }),
       );
       const baseUrl = this.config.r2.publicUrl || this.config.r2.endpoint;
+      const fullUrl = `${baseUrl.replace(/\/$/, '')}/${storageKey}`;
       return {
         filename,
         storageKey,
-        url: `${baseUrl.replace(/\/$/, '')}/${storageKey}`,
+        url: fullUrl,
+        thumbUrl: fullUrl,
         provider: 'r2',
         mimeType: finalMime,
         sizeBytes: finalBuffer.length,
@@ -208,10 +221,21 @@ export class StorageService {
     await fs.mkdir(path.dirname(targetPath), {recursive: true});
     await fs.writeFile(targetPath, finalBuffer);
 
+    let thumbUrl = `/uploads/${storageKey}`;
+    if (thumbBuffer) {
+      const thumbKey = `${datePrefix}/thumb-${filename}`;
+      const thumbPath = path.resolve(this.config.uploadsDir, thumbKey);
+      if (thumbPath.startsWith(path.resolve(this.config.uploadsDir))) {
+        await fs.writeFile(thumbPath, thumbBuffer);
+        thumbUrl = `/uploads/${thumbKey}`;
+      }
+    }
+
     return {
       filename,
       storageKey,
       url: `/uploads/${storageKey}`,
+      thumbUrl,
       provider: 'local',
       mimeType: finalMime,
       sizeBytes: finalBuffer.length,
@@ -250,6 +274,17 @@ export class StorageService {
       await fs.unlink(targetPath);
     } catch {
       // Ignore if file already missing
+    }
+    // Also remove local thumbnail if present
+    const dir = path.dirname(storageKey);
+    const base = path.basename(storageKey);
+    const thumbPath = path.resolve(this.config.uploadsDir, dir, `thumb-${base}`);
+    if (thumbPath.startsWith(path.resolve(this.config.uploadsDir))) {
+      try {
+        await fs.unlink(thumbPath);
+      } catch {
+        // Ignore if thumb missing
+      }
     }
   }
 }

@@ -365,7 +365,86 @@ async function runTests() {
     assert.ok(analytics.body.totals.searches >= 1);
     assert.equal(analytics.body.feedback.helpfulCount, 1);
 
-    console.log('ALL 11 CMS API, AUTH, RBAC, CRUD, SEARCH, STORAGE & SCHEDULER TESTS PASSED!');
+    // 12. Power Pack Features (#2-#20): 2FA, Sessions, Draft Preview, Redirects, Templates, Clone, Bulk, Feeds, Broken Links, API Keys
+    const sessionsRes = await apiFetch('/auth/sessions', {}, modToken);
+    assert.equal(sessionsRes.status, 200);
+    assert.ok(sessionsRes.body.sessions.length >= 1);
+
+    const setup2fa = await apiFetch('/auth/2fa/setup', {method: 'POST'}, modToken);
+    assert.equal(setup2fa.status, 200);
+    assert.ok(setup2fa.body.secret && setup2fa.body.qrDataUrl.startsWith('data:image/png'));
+
+    const previewTok = await apiFetch(`/posts/${postId}/preview-token`, {method: 'POST'}, modToken);
+    assert.equal(previewTok.status, 200);
+    const previewGet = await apiFetch(`/preview/${previewTok.body.token}`);
+    assert.equal(previewGet.status, 200);
+    assert.equal(previewGet.body.post.id, postId);
+
+    const rootUrl = `http://127.0.0.1:${port}`;
+    const redirCreate = await apiFetch(
+      '/redirects',
+      {method: 'POST', body: JSON.stringify({from_path: '/old-solar', to_path: '/docs/intro', status_code: 301})},
+      modToken,
+    );
+    assert.equal(redirCreate.status, 201);
+    const redirHit = await fetch(`${rootUrl}/old-solar`, {redirect: 'manual'});
+    assert.equal(redirHit.status, 301);
+    assert.equal(redirHit.headers.get('location'), '/docs/intro');
+
+    const tplRes = await apiFetch(
+      '/templates',
+      {method: 'POST', body: JSON.stringify({name: 'Inverter Review', description: 'Standard review', body_mdx: '# Review\n', frontmatter_json: '{}'})},
+      modToken,
+    );
+    assert.equal(tplRes.status, 201);
+
+    const cloneRes = await apiFetch(`/posts/${postId}/clone`, {method: 'POST'}, modToken);
+    assert.equal(cloneRes.status, 201);
+    const clonedId = cloneRes.body.post.id as number;
+
+    const bulkRes = await apiFetch(
+      '/posts/bulk',
+      {method: 'POST', body: JSON.stringify({ids: [clonedId], action: 'comments_off'})},
+      modToken,
+    );
+    assert.equal(bulkRes.status, 200);
+    assert.equal(bulkRes.body.affected, 1);
+
+    const brokenRes = await apiFetch('/audit/broken-links', {}, modToken);
+    assert.equal(brokenRes.status, 200);
+    assert.ok(brokenRes.body.scannedPosts >= 1);
+
+    const unusedRes = await apiFetch('/media/unused', {}, modToken);
+    assert.equal(unusedRes.status, 200);
+
+    const rssRes = await fetch(`${rootUrl}/rss.xml`);
+    assert.equal(rssRes.status, 200);
+    assert.ok((await rssRes.text()).includes('<rss version="2.0">'));
+
+    const jsonFeed = await apiFetch('/public/feed.json');
+    assert.equal(jsonFeed.status, 200);
+    assert.ok(Array.isArray(jsonFeed.body.items));
+
+    const apiKeyCreate = await apiFetch(
+      '/api-keys',
+      {method: 'POST', body: JSON.stringify({name: 'Home Assistant'})},
+      modToken,
+    );
+    assert.equal(apiKeyCreate.status, 201);
+    const rawKey = apiKeyCreate.body.raw_key as string;
+    const keyAuthGet = await fetch(`${baseUrl}/posts`, {
+      headers: {'X-API-Key': rawKey},
+    });
+    assert.equal(keyAuthGet.status, 200);
+    // Read-only key must NOT allow write POST
+    const keyAuthPost = await fetch(`${baseUrl}/posts`, {
+      method: 'POST',
+      headers: {'X-API-Key': rawKey, 'Content-Type': 'application/json'},
+      body: JSON.stringify({title: 'Blocked'}),
+    });
+    assert.equal(keyAuthPost.status, 401);
+
+    console.log('ALL 12 CMS API, AUTH, 2FA, RBAC, CRUD, SEARCH, STORAGE, FEEDS & SECURITY TESTS PASSED!');
   } finally {
     server.close();
     instance.close();

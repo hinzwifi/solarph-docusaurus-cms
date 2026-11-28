@@ -10,6 +10,16 @@ interface CommentRecord {
   created_at: string;
   like_count: number;
   liked_by_me: number | boolean;
+  is_pinned?: number | boolean;
+  is_staff?: number | boolean;
+}
+
+interface RelatedGuide {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content_type_name: string;
 }
 
 interface AnonIdentity {
@@ -223,6 +233,8 @@ function buildCommentTree(flat: CommentRecord[], sortMode: SortMode): ThreadNode
   }
 
   roots.sort((a, b) => {
+    const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+    if (pinDiff !== 0) return pinDiff;
     if (sortMode === 'popular') {
       const likeDiff = (b.like_count || 0) - (a.like_count || 0);
       if (likeDiff !== 0) return likeDiff;
@@ -258,6 +270,10 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
   const [fbMyVote, setFbMyVote] = useState<boolean | null>(null);
   const [fbNote, setFbNote] = useState('');
   const [fbSaved, setFbSaved] = useState(false);
+  const [related, setRelated] = useState<RelatedGuide[]>([]);
+  const [readStats, setReadStats] = useState<{words: number; minutes: number} | null>(null);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [reportedIds, setReportedIds] = useState<number[]>([]);
 
   useEffect(() => {
     const anon = getOrCreateAnonIdentity();
@@ -291,8 +307,43 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
       })
       .catch(() => {});
 
+    fetch(`/api/posts/related?slug=${encodedSlug}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: {related?: RelatedGuide[]} | null) => {
+        if (!active || !data) return;
+        setRelated(data.related || []);
+      })
+      .catch(() => {});
+
+    // #18 Reading Time & Word Count
+    if (typeof document !== 'undefined') {
+      const md = document.querySelector('article .markdown');
+      if (md?.textContent) {
+        const words = md.textContent.trim().split(/\s+/).filter(Boolean).length;
+        if (words > 0) {
+          setReadStats({words, minutes: Math.max(1, Math.ceil(words / 200))});
+        }
+      }
+    }
+
+    // #10 Image Click-to-Zoom Lightbox on doc images
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.tagName === 'IMG' && target.closest('article .markdown')) {
+        const src = (target as HTMLImageElement).currentSrc || (target as HTMLImageElement).src;
+        if (src) setLightboxSrc(src);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxSrc(null);
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+
     return () => {
       active = false;
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
     };
   }, [postSlug]);
 
@@ -384,8 +435,73 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
     </div>
   );
 
+  const lightboxOverlay = lightboxSrc ? (
+    <div
+      className={styles.lightboxBackdrop}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Image zoom preview"
+      onClick={() => setLightboxSrc(null)}
+    >
+      <button
+        type="button"
+        className={styles.lightboxClose}
+        onClick={() => setLightboxSrc(null)}
+        aria-label="Close image preview"
+      >
+        Close
+      </button>
+      <img
+        src={lightboxSrc}
+        alt="Zoomed guide visual"
+        className={styles.lightboxImg}
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>
+  ) : null;
+
+  const relatedSection = related.length > 0 ? (
+    <section className={styles.relatedBox} aria-label="Related guides">
+      <div className={styles.relatedHeader}>
+        <h3 className={styles.heading}>Related Guides</h3>
+        {readStats && (
+          <span className={styles.readStatsPill}>
+            {readStats.minutes} min read · {readStats.words.toLocaleString()} words
+          </span>
+        )}
+      </div>
+      <div className={styles.relatedGrid}>
+        {related.map((item) => {
+          const cleanPath = item.slug
+            .split('/')
+            .map((s) => s.replace(/^\d+-/, ''))
+            .join('/');
+          return (
+            <a key={item.id} href={`/docs/${cleanPath}`} className={styles.relatedCard}>
+              <span className={styles.relatedCategory}>{item.content_type_name}</span>
+              <strong className={styles.relatedTitle}>{item.title}</strong>
+              {item.excerpt && <p className={styles.relatedExcerpt}>{item.excerpt}</p>}
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  ) : readStats ? (
+    <div className={styles.readStatsRow}>
+      <span className={styles.readStatsPill}>
+        {readStats.minutes} min read · {readStats.words.toLocaleString()} words
+      </span>
+    </div>
+  ) : null;
+
   if (!enabled) {
-    return feedbackWidget;
+    return (
+      <>
+        {lightboxOverlay}
+        {relatedSection}
+        {feedbackWidget}
+      </>
+    );
   }
 
   const visibleRoots = sortedTree.slice(0, visibleCount);
@@ -448,16 +564,41 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
     }
   }
 
+  async function reportComment(commentId: number) {
+    if (reportedIds.includes(commentId)) return;
+    try {
+      const res = await fetch(`/api/comments/${commentId}/report`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({reason: 'Flagged by reader'}),
+      });
+      if (res.ok) {
+        setReportedIds((prev) => [...prev, commentId]);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   function renderNode(node: ThreadNode, depth = 0): React.ReactElement {
     const isReplyingHere = replyingToId === node.id;
     const isLiked = Boolean(node.liked_by_me);
+    const isReported = reportedIds.includes(node.id);
     return (
       <div key={node.id} className={styles.threadNode}>
-        <div className={styles.item}>
+        <div className={`${styles.item} ${node.is_pinned ? styles.itemPinned : ''}`}>
           <div className={styles.itemTop}>
             <GitHubIdenticon seed={node.avatar_seed || node.author_name} size={32} />
             <div className={styles.meta}>
-              <span className={styles.authorName}>{node.author_name}</span>
+              <div className={styles.authorRow}>
+                <span className={styles.authorName}>{node.author_name}</span>
+                {Boolean(node.is_staff) && (
+                  <span className={styles.staffBadge}>Staff</span>
+                )}
+                {Boolean(node.is_pinned) && (
+                  <span className={styles.pinnedBadge}>Pinned</span>
+                )}
+              </div>
               <span className={styles.timestamp}>
                 {node.created_at.slice(0, 16).replace('T', ' ')}
               </span>
@@ -485,6 +626,14 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
               }}
             >
               {isReplyingHere ? 'Cancel Reply' : 'Reply'}
+            </button>
+            <button
+              type="button"
+              className={styles.reportBtn}
+              disabled={isReported}
+              onClick={() => void reportComment(node.id)}
+            >
+              {isReported ? 'Reported' : 'Report'}
             </button>
           </div>
 
@@ -531,6 +680,8 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
 
   return (
     <>
+      {lightboxOverlay}
+      {relatedSection}
       {feedbackWidget}
       <section className={styles.box} aria-label="Discussion">
       <div className={styles.headerRow}>

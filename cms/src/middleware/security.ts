@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type {NextFunction, Request, Response} from 'express';
 import type {DbClient, UserRole} from '../db/database.js';
 import {lookupSessionUser, type AuthUser} from '../services/auth.js';
@@ -89,6 +90,36 @@ export function attachAuth(db: DbClient) {
       if (user) {
         req.user = user;
         req.sessionToken = rawToken;
+      }
+    }
+
+    // Scoped Read-Only API Key support (#20) for GET requests
+    if (!req.user && req.method === 'GET') {
+      const rawApiKey =
+        typeof req.headers['x-api-key'] === 'string'
+          ? req.headers['x-api-key'].trim()
+          : '';
+      if (rawApiKey) {
+        const digest = crypto
+          .createHash('blake2b512')
+          .update(rawApiKey)
+          .digest('hex');
+        const keyRow = db
+          .prepare('SELECT id, name, scopes FROM api_keys WHERE key_digest = ?')
+          .get(digest) as {id: number; name: string; scopes: string} | undefined;
+        if (keyRow) {
+          db.prepare(
+            "UPDATE api_keys SET last_used_at = datetime('now') WHERE id = ?",
+          ).run(keyRow.id);
+          req.user = {
+            id: 0,
+            username: `api:${keyRow.name}`,
+            email: 'api-key@local',
+            role: 'contributor',
+            is_active: 1,
+            created_at: new Date().toISOString(),
+          };
+        }
       }
     }
     next();

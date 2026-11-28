@@ -6,7 +6,9 @@ import {
   BarChart3,
   CalendarClock,
   CheckSquare,
+  Clock,
   Columns3,
+  Copy,
   Edit3,
   FileText,
   GripVertical,
@@ -22,6 +24,7 @@ import {
   Shield,
   Sun,
   Table as TableIcon,
+  Terminal,
   Trash2,
   Users,
   X,
@@ -73,6 +76,8 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [requires2fa, setRequires2fa] = useState(false);
   const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState<NavTab>('content');
@@ -96,7 +101,11 @@ export default function App() {
   const [dragItem, setDragItem] = useState<{ctSlug: string; idx: number} | null>(null);
   const [docsBuilding, setDocsBuilding] = useState(false);
   const [docsBuildError, setDocsBuildError] = useState<string | null>(null);
+  const [docsLogs, setDocsLogs] = useState<string[]>([]);
+  const [showBuildLogs, setShowBuildLogs] = useState(false);
   const [showBuildError, setShowBuildError] = useState(true);
+  const [selectedPostIds, setSelectedPostIds] = useState<number[]>([]);
+  const [bulkMoveCtId, setBulkMoveCtId] = useState<number>(0);
 
   useEffect(() => {
     if (!user) return;
@@ -108,6 +117,7 @@ export default function App() {
         if (!active) return;
         setDocsBuilding(st.building);
         setDocsBuildError(st.lastError);
+        setDocsLogs(st.logs || []);
         timer = window.setTimeout(poll, st.building ? 2000 : 12000);
       } catch {
         // ignore transient poll errors
@@ -181,11 +191,24 @@ export default function App() {
         const res = await api.register({username, email, password});
         setUser(res.user);
         setHasUsers(true);
+        setPassword('');
       } else {
-        const res = await api.login({identifier, password});
-        setUser(res.user);
+        const res = await api.login({
+          identifier,
+          password,
+          totpCode: requires2fa ? totpCode.trim() : undefined,
+        });
+        if (res.requires2fa) {
+          setRequires2fa(true);
+          return;
+        }
+        if (res.user) {
+          setUser(res.user);
+          setPassword('');
+          setTotpCode('');
+          setRequires2fa(false);
+        }
       }
-      setPassword('');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
     }
@@ -218,6 +241,44 @@ export default function App() {
       // ignore
     }
     return 9999;
+  }
+
+  function isStalePost(post: Post): boolean {
+    if (post.status !== 'published' || !post.updated_at) return false;
+    const updatedMs = new Date(post.updated_at.replace(' ', 'T')).getTime();
+    if (Number.isNaN(updatedMs)) return false;
+    return Date.now() - updatedMs > 180 * 86400 * 1000;
+  }
+
+  function togglePostSelect(id: number) {
+    setSelectedPostIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
+
+  async function runBulkAction(
+    action: 'publish' | 'move' | 'comments_on' | 'comments_off' | 'delete',
+  ) {
+    if (selectedPostIds.length === 0) return;
+    if (
+      action === 'delete' &&
+      !window.confirm(`Delete ${selectedPostIds.length} selected post(s)?`)
+    ) {
+      return;
+    }
+    await api.bulkPosts({
+      ids: selectedPostIds,
+      action,
+      content_type_id: action === 'move' ? bulkMoveCtId || contentTypes[0]?.id : undefined,
+    });
+    setSelectedPostIds([]);
+    await loadContent();
+  }
+
+  async function handleClonePost(postId: number) {
+    const res = await api.clonePost(postId);
+    await loadContent();
+    setEditingPost(res.post);
   }
 
   async function moveGroupPostOrder(
@@ -324,6 +385,24 @@ export default function App() {
               placeholder="••••••••••"
             />
           </div>
+
+          {authMode === 'login' && requires2fa && (
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="auth-totp">
+                Authenticator 2FA Code (6 digits)
+              </label>
+              <input
+                id="auth-totp"
+                className="input"
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                placeholder="123456"
+              />
+            </div>
+          )}
 
           <button type="submit" className="btn btnPrimary">
             {authMode === 'register'
@@ -494,17 +573,28 @@ export default function App() {
               </button>
             ) : null}
             {user.role !== 'contributor' && (
-              <button
-                type="button"
-                className="btn btnSm"
-                disabled={docsBuilding}
-                onClick={async () => {
-                  setDocsBuilding(true);
-                  await api.rebuildDocusaurus();
-                }}
-              >
-                Rebuild Docs
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`btn btnSm ${showBuildLogs ? 'btnPrimary' : ''}`}
+                  title="View Live Docusaurus Build Logs"
+                  onClick={() => setShowBuildLogs((v) => !v)}
+                >
+                  <Terminal size={14} /> Logs
+                </button>
+                <button
+                  type="button"
+                  className="btn btnSm"
+                  disabled={docsBuilding}
+                  onClick={async () => {
+                    setDocsBuilding(true);
+                    setShowBuildLogs(true);
+                    await api.rebuildDocusaurus();
+                  }}
+                >
+                  Rebuild Docs
+                </button>
+              </>
             )}
             <a href="/" className="btn btnSm" target="_blank" rel="noreferrer">
               View Docs
@@ -530,6 +620,42 @@ export default function App() {
         </header>
 
         <main className="contentContainer">
+          {showBuildLogs && (
+            <div className="panel stack" style={{marginBottom: '1rem'}}>
+              <div className="rowBetween">
+                <div className="toolbar">
+                  <Terminal size={15} />
+                  <strong>
+                    Live Docusaurus Build Log {docsBuilding ? '(Running...)' : '(Idle)'}
+                  </strong>
+                </div>
+                <button
+                  type="button"
+                  className="btn btnSm"
+                  onClick={() => setShowBuildLogs(false)}
+                >
+                  Close
+                </button>
+              </div>
+              <pre
+                style={{
+                  margin: 0,
+                  padding: '0.65rem',
+                  borderRadius: '6px',
+                  background: '#0f172a',
+                  color: '#e2e8f0',
+                  overflowX: 'auto',
+                  fontSize: '0.76rem',
+                  maxHeight: '220px',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {docsLogs.length > 0
+                  ? docsLogs.join('\n')
+                  : 'No build logs yet. Trigger a rebuild to see live output.'}
+              </pre>
+            </div>
+          )}
           {docsBuildError && showBuildError && (
             <div className="alertError stack" style={{marginBottom: '1rem'}}>
               <div className="rowBetween">
@@ -663,6 +789,68 @@ export default function App() {
                 </div>
               </div>
 
+              {user.role !== 'contributor' && selectedPostIds.length > 0 && (
+                <div className="panel rowBetween">
+                  <strong>{selectedPostIds.length} post(s) selected</strong>
+                  <div className="toolbar">
+                    <button
+                      type="button"
+                      className="btn btnPrimary btnSm"
+                      onClick={() => void runBulkAction('publish')}
+                    >
+                      Publish Selected
+                    </button>
+                    <select
+                      className="select"
+                      style={{width: 'auto', fontSize: '0.8rem'}}
+                      value={bulkMoveCtId || contentTypes[0]?.id || 0}
+                      onChange={(e) => setBulkMoveCtId(Number(e.target.value))}
+                    >
+                      {contentTypes.map((ct) => (
+                        <option key={ct.id} value={ct.id}>
+                          Move to: {ct.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={() => void runBulkAction('move')}
+                    >
+                      Move
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={() => void runBulkAction('comments_on')}
+                    >
+                      Comments On
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={() => void runBulkAction('comments_off')}
+                    >
+                      Comments Off
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnDanger btnSm"
+                      onClick={() => void runBulkAction('delete')}
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={() => setSelectedPostIds([])}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {viewMode === 'table' && (
                 <div className="stack">
                   {posts.length === 0 ? (
@@ -749,17 +937,32 @@ export default function App() {
                                         <td>
                                           <div style={{display: 'flex', alignItems: 'center', gap: '0.45rem'}}>
                                             {user.role !== 'contributor' && (
-                                              <GripVertical
-                                                size={14}
-                                                style={{
-                                                  cursor: 'grab',
-                                                  color: 'var(--text-muted)',
-                                                  flexShrink: 0,
-                                                }}
-                                              />
+                                              <>
+                                                <input
+                                                  type="checkbox"
+                                                  checked={selectedPostIds.includes(p.id)}
+                                                  onChange={() => togglePostSelect(p.id)}
+                                                  aria-label={`Select ${p.title}`}
+                                                />
+                                                <GripVertical
+                                                  size={14}
+                                                  style={{
+                                                    cursor: 'grab',
+                                                    color: 'var(--text-muted)',
+                                                    flexShrink: 0,
+                                                  }}
+                                                />
+                                              </>
                                             )}
                                             <div>
-                                              <strong>{p.title}</strong>
+                                              <div style={{display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap'}}>
+                                                <strong>{p.title}</strong>
+                                                {isStalePost(p) && (
+                                                  <span className="badge badgePending" title="Not updated in 180+ days">
+                                                    <Clock size={11} /> Needs Review
+                                                  </span>
+                                                )}
+                                              </div>
                                               <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
                                                 /{p.slug}
                                               </div>
@@ -817,6 +1020,14 @@ export default function App() {
                                               onClick={() => void openPostEditor(p.id)}
                                             >
                                               <Edit3 size={13} /> Edit
+                                            </button>
+                                            <button
+                                              type="button"
+                                              className="btn btnSm"
+                                              title="Clone post into a new draft"
+                                              onClick={() => void handleClonePost(p.id)}
+                                            >
+                                              <Copy size={13} />
                                             </button>
                                             {(user.role !== 'contributor' || p.author_id === user.id) && (
                                               <button

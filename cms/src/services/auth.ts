@@ -43,14 +43,21 @@ export function createSession(
   db: DbClient,
   userId: number,
   ttlHours: number,
+  meta?: {userAgent?: string; ipAddress?: string},
 ): {token: string; expiresAt: string} {
   const token = crypto.randomBytes(32).toString('base64url');
   const digest = digestSessionToken(token);
   const expiresAt = new Date(Date.now() + ttlHours * 3600 * 1000).toISOString();
 
   db.prepare(
-    'INSERT INTO sessions (user_id, token_digest, expires_at) VALUES (?, ?, ?)',
-  ).run(userId, digest, expiresAt);
+    'INSERT INTO sessions (user_id, token_digest, expires_at, user_agent, ip_address) VALUES (?, ?, ?, ?, ?)',
+  ).run(
+    userId,
+    digest,
+    expiresAt,
+    (meta?.userAgent || '').slice(0, 200),
+    (meta?.ipAddress || '').slice(0, 64),
+  );
 
   return {token, expiresAt};
 }

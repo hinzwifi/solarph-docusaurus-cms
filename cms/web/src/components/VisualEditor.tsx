@@ -1,16 +1,23 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
+import {Table} from '@tiptap/extension-table';
+import {TableCell} from '@tiptap/extension-table-cell';
+import {TableHeader} from '@tiptap/extension-table-header';
+import {TableRow} from '@tiptap/extension-table-row';
 import StarterKit from '@tiptap/starter-kit';
 import {EditorContent, useEditor} from '@tiptap/react';
 import {common, createLowlight} from 'lowlight';
 import {Markdown} from 'tiptap-markdown';
 import {
+  AlertTriangle,
   Bold,
+  BookTemplate,
   Code2,
   FileCode,
+  GitBranch,
   Heading2,
   Heading3,
   History,
@@ -25,6 +32,9 @@ import {
   RotateCcw,
   Save,
   Send,
+  Share2,
+  Slash,
+  Table as TableIcon,
   Undo2,
   Upload,
   X,
@@ -35,6 +45,7 @@ import {
   type MediaItem,
   type Post,
   type PostRevision,
+  type PostTemplate,
   type User,
 } from '../api/client';
 import DiffViewer from './DiffViewer';
@@ -83,6 +94,60 @@ export default function VisualEditor({
   const [showHistory, setShowHistory] = useState(false);
   const [revisions, setRevisions] = useState<PostRevision[]>([]);
   const [selectedRev, setSelectedRev] = useState<PostRevision | null>(null);
+  const [showSlashMenu, setShowSlashMenu] = useState(false);
+  const [templates, setTemplates] = useState<PostTemplate[]>([]);
+  const [recoveredDraft, setRecoveredDraft] = useState<{
+    title: string;
+    body_mdx: string;
+    savedAt: string;
+  } | null>(null);
+  const [previewNotice, setPreviewNotice] = useState('');
+
+  const draftStorageKey = `solarph_cms_draft_${post?.id ?? 'new'}`;
+
+  // #18 Live word count & reading time
+  const readStats = useMemo(() => {
+    const words = bodyMdx.trim().split(/\s+/).filter(Boolean).length;
+    return {words, minutes: Math.max(1, Math.ceil(words / 200))};
+  }, [bodyMdx]);
+
+  // #2 Load localStorage draft recovery & #14 templates
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {title?: string; body_mdx?: string; savedAt?: string};
+        if (parsed.body_mdx && parsed.body_mdx !== (post?.body_mdx || '')) {
+          setRecoveredDraft({
+            title: parsed.title || '',
+            body_mdx: parsed.body_mdx,
+            savedAt: parsed.savedAt || '',
+          });
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    api
+      .listTemplates()
+      .then((res) => setTemplates(res.templates))
+      .catch(() => {});
+  }, [draftStorageKey]);
+
+  // #2 Auto-save draft to localStorage
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({title, body_mdx: bodyMdx, savedAt: new Date().toLocaleTimeString()}),
+        );
+      } catch {
+        // ignore quota errors
+      }
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [draftStorageKey, title, bodyMdx]);
 
   const inlineImageInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -132,9 +197,15 @@ export default function VisualEditor({
       Link.configure({
         openOnClick: false,
       }),
+      Table.configure({
+        resizable: false,
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
       Placeholder.configure({
         placeholder:
-          'Write your guide here… Paste or drag images anywhere between paragraphs.',
+          'Write your guide here… Type / for slash commands, or paste/drag images.',
       }),
       Markdown.configure({
         html: true,
@@ -169,6 +240,13 @@ export default function VisualEditor({
       };
       if (storage.markdown?.getMarkdown) {
         setBodyMdx(storage.markdown.getMarkdown());
+      }
+      const {from} = ed.state.selection;
+      const textBefore = ed.state.doc.textBetween(Math.max(0, from - 2), from, '\n');
+      if (textBefore === '/' || textBefore === '\n/') {
+        setShowSlashMenu(true);
+      } else if (showSlashMenu && !textBefore.endsWith('/')) {
+        setShowSlashMenu(false);
       }
     },
   });
@@ -246,6 +324,56 @@ export default function VisualEditor({
     setShowMediaPicker(false);
   }
 
+  function insertMarkdownSnippet(snippet: string) {
+    if (editor && editorMode === 'visual') {
+      editor.chain().focus().insertContent(snippet).run();
+    } else {
+      setBodyMdx((prev) => `${prev}\n\n${snippet}\n`);
+    }
+    setShowSlashMenu(false);
+  }
+
+  function insertCallout(kind: 'tip' | 'warning' | 'danger') {
+    const label = kind === 'tip' ? 'Tip' : kind === 'warning' ? 'Warning' : 'Danger';
+    insertMarkdownSnippet(`:::${kind} ${label}\nWrite your ${kind} callout here.\n:::`);
+  }
+
+  function insertMermaidDiagram() {
+    insertMarkdownSnippet(
+      '```mermaid\nflowchart LR\n  Panels[Solar Panels] --> Inverter[Hybrid Inverter]\n  Inverter --> Battery[LiFePO4 Battery]\n  Inverter --> Home[Home Loads]\n```',
+    );
+  }
+
+  async function handleShareDraftPreview() {
+    if (!post) return;
+    try {
+      const res = await api.createPreviewToken(post.id);
+      const fullUrl = `${window.location.origin}${res.previewUrl}`;
+      await navigator.clipboard?.writeText(fullUrl);
+      setPreviewNotice(`Shareable draft preview link copied: ${fullUrl}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create preview link.');
+    }
+  }
+
+  async function handleSaveAsTemplate() {
+    const tplName = window.prompt('Save current editor content as reusable template name:');
+    if (!tplName?.trim()) return;
+    try {
+      const res = await api.createTemplate({
+        name: tplName.trim(),
+        description: excerpt || 'Saved from editor',
+        body_mdx: bodyMdx,
+        frontmatter_json: frontmatterJson,
+        content_type_id: contentTypeId,
+      });
+      setTemplates((prev) => [res.template, ...prev]);
+      setPreviewNotice(`Template "${tplName.trim()}" saved!`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save template.');
+    }
+  }
+
   function insertLink() {
     if (!editor) return;
     const prevUrl = editor.getAttributes('link').href as string | undefined;
@@ -316,6 +444,11 @@ export default function VisualEditor({
       } else {
         await api.createPost(payload);
       }
+      try {
+        window.localStorage.removeItem(draftStorageKey);
+      } catch {
+        // ignore
+      }
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save post.');
@@ -331,6 +464,51 @@ export default function VisualEditor({
           {post ? `Edit: ${post.title}` : 'Create New Post'}
         </h2>
         <div className="toolbar">
+          <span className="badge badgeDraft num">
+            {readStats.words} words · {readStats.minutes} min read
+          </span>
+          {templates.length > 0 && (
+            <select
+              className="select"
+              style={{width: 'auto', fontSize: '0.8rem', padding: '0.25rem 0.5rem'}}
+              defaultValue=""
+              onChange={(e) => {
+                const tpl = templates.find((t) => t.id === Number(e.target.value));
+                if (!tpl) return;
+                setBodyMdx(tpl.body_mdx);
+                setFrontmatterJson(tpl.frontmatter_json || '{}');
+                if (editor) editor.commands.setContent(tpl.body_mdx);
+                e.target.value = '';
+              }}
+            >
+              <option value="">Load Template...</option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {user.role !== 'contributor' && (
+            <button
+              type="button"
+              className="btn btnSm"
+              title="Save current content as a reusable template"
+              onClick={() => void handleSaveAsTemplate()}
+            >
+              <BookTemplate size={14} /> Save Template
+            </button>
+          )}
+          {post && (
+            <button
+              type="button"
+              className="btn btnSm"
+              title="Copy secret draft preview link"
+              onClick={() => void handleShareDraftPreview()}
+            >
+              <Share2 size={14} /> Share Preview
+            </button>
+          )}
           <button
             type="button"
             className={`btn btnSm ${editorMode === 'visual' ? 'btnPrimary' : ''}`}
@@ -361,6 +539,38 @@ export default function VisualEditor({
       </div>
 
       {error && <div className="alertError">{error}</div>}
+      {previewNotice && <div className="alertSuccess">{previewNotice}</div>}
+      {recoveredDraft && (
+        <div className="alertSuccess rowBetween">
+          <span>
+            Auto-saved local draft found ({recoveredDraft.savedAt || 'recent'}). Restore it?
+          </span>
+          <div className="toolbar">
+            <button
+              type="button"
+              className="btn btnPrimary btnSm"
+              onClick={() => {
+                if (recoveredDraft.title) setTitle(recoveredDraft.title);
+                setBodyMdx(recoveredDraft.body_mdx);
+                if (editor) editor.commands.setContent(recoveredDraft.body_mdx);
+                setRecoveredDraft(null);
+              }}
+            >
+              Restore Draft
+            </button>
+            <button
+              type="button"
+              className="btn btnSm"
+              onClick={() => {
+                window.localStorage.removeItem(draftStorageKey);
+                setRecoveredDraft(null);
+              }}
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
       {post?.review_notes && (
         <div className="alertError">
           <strong>Reviewer Notes:</strong> {post.review_notes}
@@ -542,6 +752,65 @@ export default function VisualEditor({
               <button
                 type="button"
                 className="btn btnSm"
+                title="Insert 3x3 Table"
+                onClick={() =>
+                  editor.chain().focus().insertTable({rows: 3, cols: 3, withHeaderRow: true}).run()
+                }
+              >
+                <TableIcon size={14} /> Table
+              </button>
+              {editor.isActive('table') && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btnSm"
+                    onClick={() => editor.chain().focus().addRowAfter().run()}
+                  >
+                    +Row
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btnSm"
+                    onClick={() => editor.chain().focus().addColumnAfter().run()}
+                  >
+                    +Col
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btnDanger btnSm"
+                    onClick={() => editor.chain().focus().deleteTable().run()}
+                  >
+                    Del Table
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="btn btnSm"
+                title="Insert Docusaurus Callout (:::tip / :::warning / :::danger)"
+                onClick={() => insertCallout('tip')}
+              >
+                <AlertTriangle size={14} /> Callout
+              </button>
+              <button
+                type="button"
+                className="btn btnSm"
+                title="Insert Mermaid Wiring / Flowchart Diagram"
+                onClick={insertMermaidDiagram}
+              >
+                <GitBranch size={14} /> Mermaid
+              </button>
+              <button
+                type="button"
+                className={`btn btnSm ${showSlashMenu ? 'btnPrimary' : ''}`}
+                title="Slash Command Menu (/)"
+                onClick={() => setShowSlashMenu((v) => !v)}
+              >
+                <Slash size={14} /> Commands
+              </button>
+              <button
+                type="button"
+                className="btn btnSm"
                 title="Undo"
                 onClick={() => editor.chain().focus().undo().run()}
               >
@@ -589,6 +858,65 @@ export default function VisualEditor({
             }}
           />
         </div>
+
+        {showSlashMenu && (
+          <div
+            className="toolbar"
+            style={{
+              padding: '0.5rem 0.75rem',
+              borderBottom: '1px solid var(--border)',
+              background: 'var(--surface-subtle)',
+              gap: '0.4rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)'}}>
+              / Slash Insert:
+            </span>
+            <button
+              type="button"
+              className="btn btnSm"
+              onClick={() => {
+                editor?.chain().focus().toggleHeading({level: 2}).run();
+                setShowSlashMenu(false);
+              }}
+            >
+              /h2 Heading
+            </button>
+            <button
+              type="button"
+              className="btn btnSm"
+              onClick={() => {
+                editor?.chain().focus().insertTable({rows: 3, cols: 3, withHeaderRow: true}).run();
+                setShowSlashMenu(false);
+              }}
+            >
+              /table 3x3
+            </button>
+            <button type="button" className="btn btnSm" onClick={() => insertCallout('tip')}>
+              /tip Callout
+            </button>
+            <button type="button" className="btn btnSm" onClick={() => insertCallout('warning')}>
+              /warning Callout
+            </button>
+            <button type="button" className="btn btnSm" onClick={() => insertCallout('danger')}>
+              /danger Callout
+            </button>
+            <button type="button" className="btn btnSm" onClick={insertMermaidDiagram}>
+              /mermaid Diagram
+            </button>
+            <button
+              type="button"
+              className="btn btnSm"
+              onClick={() => {
+                setShowSlashMenu(false);
+                inlineImageInputRef.current?.click();
+              }}
+            >
+              /image Upload
+            </button>
+          </div>
+        )}
 
         {editorMode === 'visual' ? (
           <div className="tiptapSurface">

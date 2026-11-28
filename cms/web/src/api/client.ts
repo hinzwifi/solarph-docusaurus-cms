@@ -66,6 +66,17 @@ export interface SiteBranding {
   navbarTitle: string;
   logoUrl: string;
   footerCopyright: string;
+  primaryColor?: string;
+  defaultColorMode?: 'light' | 'dark';
+  announcementEnabled?: boolean;
+  announcementText?: string;
+  announcementBg?: string;
+  announcementTextColor?: string;
+  heroPrimaryBtnLabel?: string;
+  heroPrimaryBtnTo?: string;
+  heroSecondaryBtnLabel?: string;
+  heroSecondaryBtnTo?: string;
+  featureCards?: {title: string; description: string}[];
 }
 
 export interface AppriseSettings {
@@ -86,6 +97,7 @@ export interface MediaItem {
   storage_provider: 'local' | 's3' | 'r2';
   storage_key: string;
   url: string;
+  thumb_url?: string;
   alt_text: string;
   uploaded_by_username?: string;
   created_at: string;
@@ -130,10 +142,58 @@ export interface CommentItem {
   comments_enabled?: number;
   like_count?: number;
   author_name: string;
+  avatar_seed?: string;
   author_email?: string;
   body: string;
   status: 'approved' | 'pending' | 'spam';
+  is_pinned?: number;
+  is_staff?: number;
+  report_count?: number;
   created_at: string;
+}
+
+export interface RedirectRule {
+  id: number;
+  from_path: string;
+  to_path: string;
+  status_code: number;
+  hits: number;
+  created_at: string;
+}
+
+export interface PostTemplate {
+  id: number;
+  name: string;
+  description: string;
+  content_type_id: number | null;
+  body_mdx: string;
+  frontmatter_json: string;
+  created_at: string;
+}
+
+export interface SessionInfo {
+  id: number;
+  user_agent: string;
+  ip_address: string;
+  created_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
+export interface ApiKeyInfo {
+  id: number;
+  name: string;
+  key_prefix: string;
+  scopes: string;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface BrokenLinkIssue {
+  post_id: number;
+  post_title: string;
+  type: 'broken_image' | 'broken_link';
+  target: string;
 }
 
 export interface AuditLogItem {
@@ -206,13 +266,32 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  login: (payload: {identifier: string; password: string}) =>
-    request<{user: User}>('/auth/login', {
+  login: (payload: {identifier: string; password: string; totpCode?: string}) =>
+    request<{user?: User; requires2fa?: boolean}>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   logout: () => request<{ok: boolean}>('/auth/logout', {method: 'POST'}),
   me: () => request<{user: User; permissions: PermissionRow[]}>('/auth/me'),
+  setup2fa: () =>
+    request<{secret: string; otpauthUrl: string; qrDataUrl: string}>('/auth/2fa/setup', {
+      method: 'POST',
+    }),
+  enable2fa: (code: string) =>
+    request<{ok: boolean}>('/auth/2fa/enable', {
+      method: 'POST',
+      body: JSON.stringify({code}),
+    }),
+  disable2fa: (password: string) =>
+    request<{ok: boolean}>('/auth/2fa/disable', {
+      method: 'POST',
+      body: JSON.stringify({password}),
+    }),
+  listSessions: () => request<{sessions: SessionInfo[]}>('/auth/sessions'),
+  revokeSession: (id: number) =>
+    request<{ok: boolean}>(`/auth/sessions/${id}`, {method: 'DELETE'}),
+  revokeOtherSessions: () =>
+    request<{ok: boolean}>('/auth/sessions/revoke-others', {method: 'POST'}),
 
   // Users
   listUsers: () => request<{users: User[]}>('/users'),
@@ -396,7 +475,82 @@ export const api = {
       lastStartedAt: string | null;
       lastSuccessAt: string | null;
       lastError: string | null;
+      logs?: string[];
     }>('/docusaurus/status'),
   rebuildDocusaurus: () =>
     request<{building: boolean}>('/docusaurus/rebuild', {method: 'POST'}),
+
+  // Extra Power Features (#2-#20)
+  createPreviewToken: (postId: number) =>
+    request<{token: string; previewUrl: string}>(`/posts/${postId}/preview-token`, {
+      method: 'POST',
+    }),
+  togglePinComment: (id: number) =>
+    request<{ok: boolean; is_pinned: boolean}>(`/comments/${id}/pin`, {
+      method: 'PATCH',
+    }),
+  listMutedSeeds: () =>
+    request<{muted: {seed: string; reason: string; created_at: string}[]}>('/comments/muted'),
+  muteSeed: (seed: string, reason = '') =>
+    request<{ok: boolean}>('/comments/muted', {
+      method: 'POST',
+      body: JSON.stringify({seed, reason}),
+    }),
+  unmuteSeed: (seed: string) =>
+    request<{ok: boolean}>(`/comments/muted/${encodeURIComponent(seed)}`, {
+      method: 'DELETE',
+    }),
+  listRedirects: () => request<{redirects: RedirectRule[]}>('/redirects'),
+  createRedirect: (payload: {from_path: string; to_path: string; status_code: number}) =>
+    request<{redirect: RedirectRule}>('/redirects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteRedirect: (id: number) =>
+    request<{ok: boolean}>(`/redirects/${id}`, {method: 'DELETE'}),
+  restoreBackup: (filename: string) =>
+    request<{ok: boolean; detail: string}>(`/backups/${encodeURIComponent(filename)}/restore`, {
+      method: 'POST',
+    }),
+  listUnusedMedia: () =>
+    request<{unused: MediaItem[]; totalMedia: number}>('/media/unused'),
+  scanBrokenLinks: () =>
+    request<{scannedPosts: number; issues: BrokenLinkIssue[]}>('/audit/broken-links'),
+  listTemplates: () => request<{templates: PostTemplate[]}>('/templates'),
+  createTemplate: (payload: {
+    name: string;
+    description: string;
+    body_mdx: string;
+    frontmatter_json: string;
+    content_type_id?: number | null;
+  }) =>
+    request<{template: PostTemplate}>('/templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteTemplate: (id: number) =>
+    request<{ok: boolean}>(`/templates/${id}`, {method: 'DELETE'}),
+  clonePost: (postId: number) =>
+    request<{post: Post}>(`/posts/${postId}/clone`, {method: 'POST'}),
+  bulkPosts: (payload: {
+    ids: number[];
+    action: 'publish' | 'move' | 'comments_on' | 'comments_off' | 'delete';
+    content_type_id?: number;
+  }) =>
+    request<{ok: boolean; affected: number}>('/posts/bulk', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  listStalePosts: (days = 180) =>
+    request<{days: number; stale: {id: number; title: string; slug: string; updated_at: string}[]}>(
+      `/posts/stale?days=${days}`,
+    ),
+  listApiKeys: () => request<{apiKeys: ApiKeyInfo[]}>('/api-keys'),
+  createApiKey: (name: string) =>
+    request<{id: number; name: string; key_prefix: string; raw_key: string}>('/api-keys', {
+      method: 'POST',
+      body: JSON.stringify({name}),
+    }),
+  deleteApiKey: (id: number) =>
+    request<{ok: boolean}>(`/api-keys/${id}`, {method: 'DELETE'}),
 };

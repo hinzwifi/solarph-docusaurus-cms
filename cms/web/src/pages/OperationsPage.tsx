@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
+  Ban,
   Bell,
   CalendarClock,
   Check,
@@ -14,14 +15,17 @@ import {
   Heart,
   MessageSquare,
   Pause,
+  Pin,
   Play,
   Plus,
+  RotateCcw,
   Save,
   Send,
   ThumbsUp,
   Trash2,
   X,
 } from 'lucide-react';
+import SettingsToolsPanel from './SettingsToolsPanel';
 import {
   api,
   type AnalyticsSummary,
@@ -59,6 +63,9 @@ export default function OperationsPage({
   const [dragCtIdx, setDragCtIdx] = useState<number | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [selectedCommentPostId, setSelectedCommentPostId] = useState<number | 'all'>('all');
+  const [mutedSeeds, setMutedSeeds] = useState<{seed: string; reason: string; created_at: string}[]>([]);
+  const [spamKeywords, setSpamKeywords] = useState('');
+  const [autoBackupEnabled, setAutoBackupEnabled] = useState(false);
   const [storageInfo, setStorageInfo] = useState<{
     active: string;
     configured: Record<string, boolean>;
@@ -113,12 +120,29 @@ export default function OperationsPage({
         const res = await api.listAuditLogs(auditSearch);
         setAuditLogs(res.logs);
       } else if (section === 'comments') {
-        const [cRes, pRes] = await Promise.all([api.listComments(), api.listPosts()]);
+        const [cRes, pRes, mRes, setRes] = await Promise.all([
+          api.listComments(),
+          api.listPosts(),
+          api.listMutedSeeds().catch(() => ({muted: []})),
+          api.getSettings().catch(() => ({
+            settings: {} as Record<string, unknown>,
+            apprise: null,
+            storage: {active: 'local', configured: {}},
+          })),
+        ]);
         setComments(cRes.comments);
         setPosts(pRes.posts);
+        setMutedSeeds(mRes.muted);
+        if (typeof setRes.settings.comment_spam_keywords === 'string') {
+          setSpamKeywords(setRes.settings.comment_spam_keywords);
+        }
       } else {
         const res = await api.getSettings();
         setStorageInfo(res.storage);
+        setAutoBackupEnabled(
+          res.settings.auto_backup_enabled === true ||
+            res.settings.auto_backup_enabled === 'true',
+        );
         if (res.settings.branding && typeof res.settings.branding === 'object') {
           setBranding((prev) => ({
             ...prev,
@@ -752,6 +776,17 @@ export default function OperationsPage({
                       <div className="rowBetween" style={{marginBottom: '0.35rem'}}>
                         <div className="toolbar" style={{gap: '0.45rem'}}>
                           <strong style={{fontSize: '0.86rem'}}>{c.author_name}</strong>
+                          {Boolean(c.is_staff) && (
+                            <span className="badge badgePublished">Staff</span>
+                          )}
+                          {Boolean(c.is_pinned) && (
+                            <span className="badge badgeScheduled">Pinned</span>
+                          )}
+                          {(c.report_count ?? 0) > 0 && (
+                            <span className="badge badgeRejected">
+                              Reported ({c.report_count})
+                            </span>
+                          )}
                           {c.parent_id && (
                             <span className="badge badgeDraft">Reply</span>
                           )}
@@ -794,6 +829,31 @@ export default function OperationsPage({
                           )}
                           <button
                             type="button"
+                            className={`btn btnSm ${c.is_pinned ? 'btnPrimary' : ''}`}
+                            title={c.is_pinned ? 'Unpin Comment' : 'Pin Comment'}
+                            onClick={async () => {
+                              await api.togglePinComment(c.id);
+                              await load();
+                            }}
+                          >
+                            <Pin size={13} />
+                          </button>
+                          {c.avatar_seed && (
+                            <button
+                              type="button"
+                              className="btn btnSm"
+                              title={`Mute anonymous device (${c.avatar_seed})`}
+                              onClick={async () => {
+                                await api.muteSeed(c.avatar_seed!, `Muted from comment #${c.id}`);
+                                setMessage(`Muted device seed ${c.avatar_seed}.`);
+                                await load();
+                              }}
+                            >
+                              <Ban size={13} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
                             className="btn btnDanger btnSm"
                             title="Delete Comment"
                             onClick={async () => {
@@ -813,6 +873,60 @@ export default function OperationsPage({
             </div>
           ))
         )}
+
+        <div className="panel stack">
+          <strong>Moderation Safety: Spam Keywords &amp; Muted Anonymous Devices</strong>
+          {user.role === 'admin' && (
+            <div className="toolbar">
+              <input
+                className="input"
+                style={{flex: 1}}
+                value={spamKeywords}
+                onChange={(e) => setSpamKeywords(e.target.value)}
+                placeholder="Comma-separated blocked words (e.g. casino, crypto-scam, telegram-spam)"
+              />
+              <button
+                type="button"
+                className="btn btnPrimary btnSm"
+                onClick={async () => {
+                  await api.saveSettings({comment_spam_keywords: spamKeywords});
+                  setMessage('Spam keyword filter saved.');
+                }}
+              >
+                <Save size={13} /> Save Filter
+              </button>
+            </div>
+          )}
+          {mutedSeeds.length === 0 ? (
+            <span style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
+              No muted anonymous device seeds.
+            </span>
+          ) : (
+            <div className="stack" style={{gap: '0.35rem'}}>
+              {mutedSeeds.map((m) => (
+                <div
+                  key={m.seed}
+                  className="rowBetween"
+                  style={{fontSize: '0.82rem', padding: '0.4rem 0.6rem', background: 'var(--surface-subtle)', borderRadius: '6px'}}
+                >
+                  <span>
+                    <code>{m.seed}</code> — {m.reason || 'Muted'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btnSm"
+                    onClick={async () => {
+                      await api.unmuteSeed(m.seed);
+                      await load();
+                    }}
+                  >
+                    Unmute
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -1012,6 +1126,86 @@ export default function OperationsPage({
                 value={branding.footerCopyright}
                 onChange={(e) => setBranding({...branding, footerCopyright: e.target.value})}
               />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-color">Primary Brand Color</label>
+              <div className="toolbar">
+                <input
+                  id="br-color"
+                  type="color"
+                  value={branding.primaryColor || '#2e8555'}
+                  onChange={(e) => setBranding({...branding, primaryColor: e.target.value})}
+                  style={{width: '44px', height: '36px', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer'}}
+                />
+                <input
+                  className="input"
+                  value={branding.primaryColor || '#2e8555'}
+                  onChange={(e) => setBranding({...branding, primaryColor: e.target.value})}
+                  placeholder="#2e8555"
+                />
+              </div>
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-mode">Default Theme Mode</label>
+              <select
+                id="br-mode"
+                className="select"
+                value={branding.defaultColorMode || 'light'}
+                onChange={(e) =>
+                  setBranding({
+                    ...branding,
+                    defaultColorMode: e.target.value as 'light' | 'dark',
+                  })
+                }
+              >
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-hero1">Homepage Primary Button</label>
+              <input
+                id="br-hero1"
+                className="input"
+                value={branding.heroPrimaryBtnLabel || 'Read the Handbook'}
+                onChange={(e) =>
+                  setBranding({...branding, heroPrimaryBtnLabel: e.target.value})
+                }
+              />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-hero2">Homepage Secondary Button</label>
+              <input
+                id="br-hero2"
+                className="input"
+                value={branding.heroSecondaryBtnLabel || 'Try Sizing Calculator'}
+                onChange={(e) =>
+                  setBranding({...branding, heroSecondaryBtnLabel: e.target.value})
+                }
+              />
+            </div>
+            <div className="fieldGroup" style={{gridColumn: '1 / -1'}}>
+              <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.86rem', fontWeight: 600}}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(branding.announcementEnabled)}
+                  onChange={(e) =>
+                    setBranding({...branding, announcementEnabled: e.target.checked})
+                  }
+                />
+                Enable Top Announcement Bar on Docusaurus Site
+              </label>
+              {branding.announcementEnabled && (
+                <input
+                  className="input"
+                  style={{marginTop: '0.4rem'}}
+                  value={branding.announcementText || ''}
+                  onChange={(e) =>
+                    setBranding({...branding, announcementText: e.target.value})
+                  }
+                  placeholder="e.g. 2026 Solar Price Benchmarks are now updated!"
+                />
+              )}
             </div>
           </div>
         </form>
@@ -1239,6 +1433,23 @@ export default function OperationsPage({
               <strong>SQLite + Docs Backups (.tar.gz)</strong>
             </div>
             <div className="toolbar">
+              <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem'}}>
+                <input
+                  type="checkbox"
+                  checked={autoBackupEnabled}
+                  onChange={async (e) => {
+                    const next = e.target.checked;
+                    setAutoBackupEnabled(next);
+                    await api.saveSettings({auto_backup_enabled: next});
+                    setMessage(
+                      next
+                        ? 'Automated daily backups enabled (keeps last 7 days).'
+                        : 'Automated daily backups disabled.',
+                    );
+                  }}
+                />
+                Auto Daily Backup
+              </label>
               <button
                 type="button"
                 className="btn btnSm"
@@ -1278,9 +1489,28 @@ export default function OperationsPage({
                   style={{fontSize: '0.84rem', padding: '0.4rem 0.6rem', background: 'var(--surface-subtle)', borderRadius: '6px'}}
                 >
                   <span><code>{b.filename}</code> ({Math.max(1, Math.round(b.size_bytes / 1024))} KB)</span>
-                  <a href={`/api/backups/${encodeURIComponent(b.filename)}`} className="btn btnSm" download>
-                    <Download size={13} /> Download
-                  </a>
+                  <div className="toolbar">
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={async () => {
+                        if (!window.confirm(`Restore docs & branding from ${b.filename}?`)) return;
+                        setError('');
+                        setMessage('');
+                        try {
+                          const res = await api.restoreBackup(b.filename);
+                          setMessage(res.detail);
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : 'Restore failed.');
+                        }
+                      }}
+                    >
+                      <RotateCcw size={13} /> Restore
+                    </button>
+                    <a href={`/api/backups/${encodeURIComponent(b.filename)}`} className="btn btnSm" download>
+                      <Download size={13} /> Download
+                    </a>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1373,6 +1603,8 @@ export default function OperationsPage({
           </tbody>
         </table>
       </div>
+
+      <SettingsToolsPanel user={user} />
     </div>
   );
 }

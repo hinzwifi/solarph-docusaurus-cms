@@ -8,6 +8,7 @@ import {initDatabase, type DbClient} from './db/database.js';
 import {attachAuth, requireAuth, requireRoles, securityHeaders} from './middleware/security.js';
 import {createAuthRoutes} from './routes/authRoutes.js';
 import {createContentRoutes} from './routes/contentRoutes.js';
+import {buildRssXml, createExtraRoutes} from './routes/extraRoutes.js';
 import {createMediaRoutes} from './routes/mediaRoutes.js';
 import {createOpsRoutes} from './routes/opsRoutes.js';
 import {createScheduleRoutes} from './routes/scheduleRoutes.js';
@@ -39,7 +40,13 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   const triggerDocsRebuild = () => {
     builder.triggerRebuild();
   };
-  const scheduler = new ContentScheduler(db, config.docsDir, triggerDocsRebuild);
+  const scheduler = new ContentScheduler(
+    db,
+    config.docsDir,
+    triggerDocsRebuild,
+    config.dbPath,
+    config.repoRoot,
+  );
 
   // Import existing Docusaurus markdown/MDX files into SQLite on startup
   importExistingDocs(db, config.docsDir);
@@ -92,6 +99,34 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   app.use('/api', createMediaRoutes(db, storage));
   app.use('/api', createScheduleRoutes(db, scheduler));
   app.use('/api', createOpsRoutes(db, storage, config, notifier, triggerDocsRebuild));
+  app.use('/api', createExtraRoutes(db, config, notifier, triggerDocsRebuild));
+
+  // Public RSS Feed (#9)
+  app.get('/rss.xml', (_req, res) => {
+    res.type('application/rss+xml; charset=utf-8').send(buildRssXml(db));
+  });
+
+  // 301 Redirect Manager middleware (#4)
+  app.use((req, res, next) => {
+    if (
+      req.method !== 'GET' ||
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/admin') ||
+      req.path.startsWith('/uploads')
+    ) {
+      next();
+      return;
+    }
+    const rule = db
+      .prepare('SELECT id, to_path, status_code FROM redirects WHERE from_path = ?')
+      .get(req.path) as {id: number; to_path: string; status_code: number} | undefined;
+    if (rule) {
+      db.prepare('UPDATE redirects SET hits = hits + 1 WHERE id = ?').run(rule.id);
+      res.redirect(rule.status_code || 301, rule.to_path);
+      return;
+    }
+    next();
+  });
 
   // Local self-hosted media uploads
   fs.mkdirSync(config.uploadsDir, {recursive: true});

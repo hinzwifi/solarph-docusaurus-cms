@@ -8,6 +8,7 @@ export interface BuildStatus {
   lastStartedAt: string | null;
   lastSuccessAt: string | null;
   lastError: string | null;
+  logs: string[];
 }
 
 export class DocusaurusBuilder {
@@ -20,6 +21,7 @@ export class DocusaurusBuilder {
     lastStartedAt: null,
     lastSuccessAt: null,
     lastError: null,
+    logs: [],
   };
 
   constructor(repoRoot: string, enabled = true) {
@@ -46,11 +48,22 @@ export class DocusaurusBuilder {
     return this.getStatus();
   }
 
+  private appendLogs(text: string): void {
+    const clean = text.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').replace(/\r/g, '\n');
+    const lines = clean
+      .split('\n')
+      .map((l) => l.trimEnd())
+      .filter((l) => l.trim().length > 0);
+    if (lines.length === 0) return;
+    this.status.logs = [...this.status.logs, ...lines].slice(-120);
+  }
+
   private startBuild(): void {
     this.status.building = true;
     this.status.queued = false;
     this.status.lastStartedAt = new Date().toISOString();
     this.status.lastError = null;
+    this.status.logs = [`[${new Date().toISOString()}] Starting docusaurus build...`];
 
     const docusaurusBin = path.join(
       this.repoRoot,
@@ -67,10 +80,14 @@ export class DocusaurusBuilder {
 
     let outputBuf = '';
     child.stdout?.on('data', (chunk: Buffer) => {
-      outputBuf = (outputBuf + chunk.toString()).slice(-2500);
+      const s = chunk.toString();
+      outputBuf = (outputBuf + s).slice(-2500);
+      this.appendLogs(s);
     });
     child.stderr?.on('data', (chunk: Buffer) => {
-      outputBuf = (outputBuf + chunk.toString()).slice(-2500);
+      const s = chunk.toString();
+      outputBuf = (outputBuf + s).slice(-2500);
+      this.appendLogs(s);
     });
 
     child.on('error', (err) => {
