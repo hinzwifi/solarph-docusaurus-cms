@@ -14,6 +14,7 @@ import {
   syncPostToDocusaurus,
   type PostSyncRecord,
 } from '../services/docusaurusSync.js';
+import {recordAudit} from '../services/audit.js';
 import type {AppriseNotifier} from '../services/notifier.js';
 
 const contentTypeSchema = z.object({
@@ -115,12 +116,113 @@ export function createContentRoutes(
         SELECT ct.*,
           (SELECT COUNT(*) FROM posts p WHERE p.content_type_id = ct.id) as post_count
         FROM content_types ct
-        ORDER BY ct.id ASC
+        ORDER BY ct.position ASC, ct.id ASC
       `,
       )
       .all();
     res.json({contentTypes: types});
   });
+
+  // Drag-and-drop reorder Content Types & sync _category_.json positions
+  router.post(
+    '/content-types/reorder',
+    requireRoles('admin', 'moderator'),
+    (req: AuthedRequest, res) => {
+      const ids = Array.isArray(req.body?.ids)
+        ? req.body.ids.map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
+        : [];
+      if (ids.length === 0) {
+        res.status(400).json({error: 'Provide an ordered list of content type IDs.'});
+        return;
+      }
+
+      const updatePos = db.prepare(
+        "UPDATE content_types SET position = ?, updated_at = datetime('now') WHERE id = ?",
+      );
+      const getCt = db.prepare(
+        'SELECT id, name, directory, description FROM content_types WHERE id = ?',
+      );
+
+      let pos = 2;
+      for (const id of ids) {
+        updatePos.run(pos, id);
+        const ct = getCt.get(id) as
+          | {id: number; name: string; directory: string; description: string}
+          | undefined;
+        if (ct?.directory) {
+          syncCategoryJson(config.docsDir, ct.directory, ct.name, pos, ct.description);
+        }
+        pos += 1;
+      }
+
+      recordAudit(
+        db,
+        req.user,
+        'content_type.reorder',
+        'content_type',
+        ids.join(','),
+        `Reordered ${ids.length} sidebar categories`,
+      );
+      onDocsChanged?.();
+      res.json({ok: true});
+    },
+  );
+
+  // Drag-and-drop reorder Posts within a category & update frontmatter sidebar_position
+  router.post(
+    '/posts/reorder',
+    requireRoles('admin', 'moderator'),
+    (req: AuthedRequest, res) => {
+      const ids = Array.isArray(req.body?.ids)
+        ? req.body.ids.map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
+        : [];
+      if (ids.length === 0) {
+        res.status(400).json({error: 'Provide an ordered list of post IDs.'});
+        return;
+      }
+
+      const getPost = db.prepare(`
+        SELECT p.*, ct.directory
+        FROM posts p
+        JOIN content_types ct ON ct.id = p.content_type_id
+        WHERE p.id = ?
+      `);
+      const updateFm = db.prepare(
+        "UPDATE posts SET frontmatter_json = ?, updated_at = datetime('now') WHERE id = ?",
+      );
+
+      let position = 1;
+      for (const id of ids) {
+        const post = getPost.get(id) as unknown as PostSyncRecord | undefined;
+        if (!post) continue;
+        let fm: Record<string, unknown> = {};
+        try {
+          fm = JSON.parse(post.frontmatter_json || '{}') as Record<string, unknown>;
+        } catch {
+          fm = {};
+        }
+        fm.sidebar_position = position;
+        const nextFm = JSON.stringify(fm);
+        updateFm.run(nextFm, id);
+        if (post.status === 'published') {
+          post.frontmatter_json = nextFm;
+          syncPostToDocusaurus(config.docsDir, post);
+        }
+        position += 1;
+      }
+
+      recordAudit(
+        db,
+        req.user,
+        'post.reorder',
+        'post',
+        ids.join(','),
+        `Reordered ${ids.length} posts in sidebar`,
+      );
+      onDocsChanged?.();
+      res.json({ok: true});
+    },
+  );
 
   router.post(
     '/content-types',
@@ -455,6 +557,15 @@ export function createContentRoutes(
         );
       }
 
+      recordAudit(
+        db,
+        user,
+        'post.create',
+        'post',
+        postId,
+        `Created "${d.title}" (${finalStatus})`,
+      );
+
       const created = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId);
       res.status(201).json({
         post: created,
@@ -585,6 +696,15 @@ export function createContentRoutes(
       );
     }
 
+    recordAudit(
+      db,
+      user,
+      'post.update',
+      'post',
+      id,
+      `Updated "${d.title ?? existing.title}" (${nextStatus})`,
+    );
+
     const updated = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
     res.json({post: updated});
   });
@@ -682,6 +802,15 @@ export function createContentRoutes(
         decision === 'reject' ? 'Post Rejected' : 'Post Approved & Published',
         `${req.user!.username} ${decision === 'reject' ? 'rejected' : 'approved'} "${post.title}".`,
         decision === 'reject' ? 'warning' : 'success',
+      );
+
+      recordAudit(
+        db,
+        req.user,
+        decision === 'reject' ? 'post.reject' : 'post.approve',
+        'post',
+        id,
+        `${decision} "${post.title}"`,
       );
 
       res.json({post: db.prepare('SELECT * FROM posts WHERE id = ?').get(id)});

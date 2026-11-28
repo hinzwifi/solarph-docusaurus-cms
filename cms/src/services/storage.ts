@@ -6,6 +6,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import sharp from 'sharp';
 import type {AppConfig, StorageProviderType} from '../config.js';
 
 export interface UploadedObject {
@@ -13,6 +14,8 @@ export interface UploadedObject {
   storageKey: string;
   url: string;
   provider: StorageProviderType;
+  mimeType: string;
+  sizeBytes: number;
 }
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -113,7 +116,33 @@ export class StorageService {
     providerOverride?: StorageProviderType,
   ): Promise<UploadedObject> {
     const provider = providerOverride || this.config.storageProvider;
-    const filename = sanitizeFilename(originalName);
+    let finalBuffer = buffer;
+    let finalMime = mimeType;
+    let finalName = originalName;
+
+    // Auto-optimize raster PNG/JPEG uploads into WebP (max 1600px wide)
+    if (
+      mimeType === 'image/png' ||
+      mimeType === 'image/jpeg' ||
+      mimeType === 'image/jpg'
+    ) {
+      try {
+        finalBuffer = await sharp(buffer)
+          .rotate()
+          .resize({width: 1600, withoutEnlargement: true})
+          .webp({quality: 82})
+          .toBuffer();
+        finalMime = 'image/webp';
+        finalName = originalName.replace(/\.(png|jpe?g)$/i, '.webp');
+      } catch {
+        // Fallback to original buffer if image cannot be decoded
+        finalBuffer = buffer;
+        finalMime = mimeType;
+        finalName = originalName;
+      }
+    }
+
+    const filename = sanitizeFilename(finalName);
     const datePrefix = new Date().toISOString().slice(0, 7); // YYYY-MM
     const storageKey = `${datePrefix}/${filename}`;
 
@@ -125,8 +154,8 @@ export class StorageService {
         new PutObjectCommand({
           Bucket: this.config.s3.bucket,
           Key: storageKey,
-          Body: buffer,
-          ContentType: mimeType,
+          Body: finalBuffer,
+          ContentType: finalMime,
         }),
       );
       const baseUrl =
@@ -137,6 +166,8 @@ export class StorageService {
         storageKey,
         url: `${baseUrl.replace(/\/$/, '')}/${storageKey}`,
         provider: 's3',
+        mimeType: finalMime,
+        sizeBytes: finalBuffer.length,
       };
     }
 
@@ -154,8 +185,8 @@ export class StorageService {
         new PutObjectCommand({
           Bucket: this.config.r2.bucket,
           Key: storageKey,
-          Body: buffer,
-          ContentType: mimeType,
+          Body: finalBuffer,
+          ContentType: finalMime,
         }),
       );
       const baseUrl = this.config.r2.publicUrl || this.config.r2.endpoint;
@@ -164,6 +195,8 @@ export class StorageService {
         storageKey,
         url: `${baseUrl.replace(/\/$/, '')}/${storageKey}`,
         provider: 'r2',
+        mimeType: finalMime,
+        sizeBytes: finalBuffer.length,
       };
     }
 
@@ -173,13 +206,15 @@ export class StorageService {
       throw new Error('Invalid storage path.');
     }
     await fs.mkdir(path.dirname(targetPath), {recursive: true});
-    await fs.writeFile(targetPath, buffer);
+    await fs.writeFile(targetPath, finalBuffer);
 
     return {
       filename,
       storageKey,
       url: `/uploads/${storageKey}`,
       provider: 'local',
+      mimeType: finalMime,
+      sizeBytes: finalBuffer.length,
     };
   }
 

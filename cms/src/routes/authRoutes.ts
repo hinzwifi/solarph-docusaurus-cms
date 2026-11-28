@@ -14,6 +14,7 @@ import {
   revokeSession,
   verifyUserSecret,
 } from '../services/auth.js';
+import {recordAudit} from '../services/audit.js';
 
 const registerSchema = z.object({
   username: z
@@ -269,6 +270,15 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
         "UPDATE users SET role = ?, updated_at = datetime('now') WHERE id = ?",
       ).run(parsed.data.role, targetId);
 
+      recordAudit(
+        db,
+        req.user,
+        'user.role_change',
+        'user',
+        targetId,
+        `Changed role to ${parsed.data.role}`,
+      );
+
       const updated = db
         .prepare('SELECT id, username, email, role, is_active, created_at FROM users WHERE id = ?')
         .get(targetId);
@@ -335,6 +345,15 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
         ).run(newRoleForSelf, req.user!.id);
       });
       transferTx();
+
+      recordAudit(
+        db,
+        req.user,
+        'user.transfer_admin',
+        'user',
+        target.id,
+        `Handed down Admin to ${target.username}; self role -> ${newRoleForSelf}`,
+      );
 
       res.json({
         ok: true,

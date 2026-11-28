@@ -253,6 +253,11 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
   const [replyingToId, setReplyingToId] = useState<number | null>(null);
   const [replyBody, setReplyBody] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [fbHelpful, setFbHelpful] = useState(0);
+  const [fbNotHelpful, setFbNotHelpful] = useState(0);
+  const [fbMyVote, setFbMyVote] = useState<boolean | null>(null);
+  const [fbNote, setFbNote] = useState('');
+  const [fbSaved, setFbSaved] = useState(false);
 
   useEffect(() => {
     const anon = getOrCreateAnonIdentity();
@@ -266,6 +271,16 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({path: `/docs/${postSlug}`, event_type: 'page_view'}),
     }).catch(() => {});
+
+    fetch(`/api/feedback?post_slug=${encodedSlug}&voter_seed=${encodedSeed}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: {helpful?: number; notHelpful?: number; myVote?: boolean | null} | null) => {
+        if (!active || !data) return;
+        setFbHelpful(data.helpful || 0);
+        setFbNotHelpful(data.notHelpful || 0);
+        setFbMyVote(data.myVote ?? null);
+      })
+      .catch(() => {});
 
     fetch(`/api/comments?post_slug=${encodedSlug}&voter_seed=${encodedSeed}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -286,8 +301,91 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
     [comments, sortMode],
   );
 
+  async function submitFeedback(helpful: boolean, noteText = '') {
+    setFbSaved(false);
+    try {
+      const res = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          post_slug: postSlug,
+          voter_seed: identity.seed,
+          helpful,
+          note: noteText,
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        helpful: number;
+        notHelpful: number;
+        myVote: boolean;
+      };
+      setFbHelpful(data.helpful);
+      setFbNotHelpful(data.notHelpful);
+      setFbMyVote(data.myVote);
+      if (noteText) {
+        setFbNote('');
+        setFbSaved(true);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const feedbackWidget = (
+    <div className={styles.feedbackCard} aria-label="Guide feedback">
+      <div className={styles.feedbackRow}>
+        <span className={styles.feedbackTitle}>Was this guide helpful?</span>
+        <div className={styles.feedbackBtns}>
+          <button
+            type="button"
+            className={`${styles.feedbackBtn} ${fbMyVote === true ? styles.feedbackBtnActive : ''}`}
+            onClick={() => void submitFeedback(true)}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M7 10v12" />
+              <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+            </svg>
+            <span>Yes ({fbHelpful})</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.feedbackBtn} ${fbMyVote === false ? styles.feedbackBtnActive : ''}`}
+            onClick={() => void submitFeedback(false)}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M17 14V2" />
+              <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+            </svg>
+            <span>Needs work ({fbNotHelpful})</span>
+          </button>
+        </div>
+      </div>
+      {fbMyVote !== null && (
+        <form
+          className={styles.feedbackNoteRow}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (fbNote.trim()) void submitFeedback(fbMyVote, fbNote.trim());
+          }}
+        >
+          <input
+            className={styles.feedbackInput}
+            value={fbNote}
+            onChange={(e) => setFbNote(e.target.value)}
+            placeholder="Optional: Tell us what we can improve on this page..."
+          />
+          <button type="submit" className={styles.submitBtn}>
+            Send Feedback
+          </button>
+          {fbSaved && <small style={{alignSelf: 'center'}}>Thanks for the feedback!</small>}
+        </form>
+      )}
+    </div>
+  );
+
   if (!enabled) {
-    return null;
+    return feedbackWidget;
   }
 
   const visibleRoots = sortedTree.slice(0, visibleCount);
@@ -432,7 +530,9 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
   }
 
   return (
-    <section className={styles.box} aria-label="Discussion">
+    <>
+      {feedbackWidget}
+      <section className={styles.box} aria-label="Discussion">
       <div className={styles.headerRow}>
         <h3 className={styles.heading}>Discussion ({comments.length})</h3>
         <div
@@ -511,6 +611,7 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
           </button>
         </div>
       )}
-    </section>
+      </section>
+    </>
   );
 }

@@ -107,8 +107,8 @@ export function createMediaRoutes(
             .run(
               stored.filename,
               file.originalname,
-              file.mimetype,
-              file.size,
+              stored.mimeType,
+              stored.sizeBytes,
               stored.provider,
               stored.storageKey,
               stored.url,

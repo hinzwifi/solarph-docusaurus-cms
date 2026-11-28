@@ -229,6 +229,30 @@ export function initDatabase(dbPath: string): DbClient {
       value_json TEXT NOT NULL,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      actor_username TEXT NOT NULL DEFAULT 'system',
+      actor_role TEXT NOT NULL DEFAULT 'system',
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL DEFAULT '',
+      target_id TEXT NOT NULL DEFAULT '',
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+
+    CREATE TABLE IF NOT EXISTS post_feedback (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      voter_seed TEXT NOT NULL,
+      helpful INTEGER NOT NULL CHECK(helpful IN (0, 1)),
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(post_id, voter_seed)
+    );
+    CREATE INDEX IF NOT EXISTS idx_feedback_post ON post_feedback(post_id);
   `);
 
   // Safe additive migrations for existing SQLite databases
@@ -242,6 +266,14 @@ export function initDatabase(dbPath: string): DbClient {
     db.exec("ALTER TABLE comments ADD COLUMN avatar_seed TEXT NOT NULL DEFAULT '';");
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id);');
+
+  const ctCols = db
+    .prepare('PRAGMA table_info(content_types)')
+    .all() as {name: string}[];
+  if (!ctCols.some((c) => c.name === 'position')) {
+    db.exec('ALTER TABLE content_types ADD COLUMN position INTEGER NOT NULL DEFAULT 0;');
+    db.exec('UPDATE content_types SET position = id + 1 WHERE position = 0;');
+  }
 
   seedDefaults(db);
   return db;

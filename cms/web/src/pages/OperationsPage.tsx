@@ -1,10 +1,16 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
+  Activity,
+  ArrowDown,
+  ArrowUp,
   Bell,
   CalendarClock,
   Check,
+  DatabaseBackup,
+  Download,
   Edit3,
   Globe,
+  GripVertical,
   Heart,
   MessageSquare,
   Pause,
@@ -12,6 +18,7 @@ import {
   Plus,
   Save,
   Send,
+  ThumbsUp,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,6 +26,8 @@ import {
   api,
   type AnalyticsSummary,
   type AppriseSettings,
+  type AuditLogItem,
+  type BackupItem,
   type CommentItem,
   type ContentType,
   type Post,
@@ -29,7 +38,7 @@ import {
 
 interface Props {
   user: User;
-  section: 'schedules' | 'analytics' | 'comments' | 'settings';
+  section: 'schedules' | 'analytics' | 'audit' | 'comments' | 'settings';
   contentTypes: ContentType[];
   onContentTypesChanged: () => void;
 }
@@ -43,6 +52,11 @@ export default function OperationsPage({
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [backups, setBackups] = useState<BackupItem[]>([]);
+  const [creatingBackup, setCreatingBackup] = useState(false);
+  const [dragCtIdx, setDragCtIdx] = useState<number | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [selectedCommentPostId, setSelectedCommentPostId] = useState<number | 'all'>('all');
   const [storageInfo, setStorageInfo] = useState<{
@@ -93,6 +107,9 @@ export default function OperationsPage({
         if (pRes.posts[0] && !schedPostId) setSchedPostId(pRes.posts[0].id);
       } else if (section === 'analytics') {
         setAnalytics(await api.analyticsSummary());
+      } else if (section === 'audit') {
+        const res = await api.listAuditLogs(auditSearch);
+        setAuditLogs(res.logs);
       } else if (section === 'comments') {
         const [cRes, pRes] = await Promise.all([api.listComments(), api.listPosts()]);
         setComments(cRes.comments);
@@ -109,6 +126,10 @@ export default function OperationsPage({
         if (res.apprise) {
           setApprise(res.apprise);
         }
+        if (user.role === 'admin') {
+          const bRes = await api.listBackups().catch(() => ({backups: []}));
+          setBackups(bRes.backups);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load section.');
@@ -117,7 +138,22 @@ export default function OperationsPage({
 
   useEffect(() => {
     void load();
-  }, [section]);
+  }, [section, auditSearch]);
+
+  async function moveContentTypeOrder(fromIdx: number, toIdx: number) {
+    if (toIdx < 0 || toIdx >= contentTypes.length || fromIdx === toIdx) return;
+    const next = [...contentTypes];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setError('');
+    try {
+      await api.reorderContentTypes(next.map((ct) => ct.id));
+      setMessage('Sidebar category order updated & Docusaurus rebuild triggered.');
+      onContentTypesChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reorder failed.');
+    }
+  }
 
   async function handleCreateSchedule(e: React.FormEvent) {
     e.preventDefault();
@@ -406,8 +442,68 @@ export default function OperationsPage({
     );
   }
 
+  if (section === 'audit') {
+    return (
+      <div className="stack">
+        {error && <div className="alertError">{error}</div>}
+        <div className="panel rowBetween">
+          <div className="toolbar">
+            <Activity size={16} />
+            <strong>Activity &amp; Audit Log</strong>
+          </div>
+          <input
+            className="input"
+            style={{maxWidth: '280px'}}
+            value={auditSearch}
+            onChange={(e) => setAuditSearch(e.target.value)}
+            placeholder="Filter by user, action, or details..."
+          />
+        </div>
+        <div className="tableWrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {auditLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{textAlign: 'center', color: 'var(--text-muted)'}}>
+                    No audit activity recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                auditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="num" style={{fontSize: '0.8rem', whiteSpace: 'nowrap', color: 'var(--text-muted)'}}>
+                      {log.created_at.slice(0, 16).replace('T', ' ')}
+                    </td>
+                    <td>
+                      <strong>{log.actor_username}</strong>{' '}
+                      <span className="badge badgeDraft">{log.actor_role}</span>
+                    </td>
+                    <td><code>{log.action}</code></td>
+                    <td style={{fontSize: '0.85rem'}}>{log.details}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
   if (section === 'analytics') {
     const maxViews = Math.max(1, ...(analytics?.dailyViews.map((d) => d.count) || [1]));
+    const fbYes = analytics?.feedback?.helpfulCount || 0;
+    const fbNo = analytics?.feedback?.notHelpfulCount || 0;
+    const fbTotal = fbYes + fbNo;
+    const helpfulPct = fbTotal > 0 ? Math.round((fbYes / fbTotal) * 100) : null;
     return (
       <div className="stack">
         {error && <div className="alertError">{error}</div>}
@@ -437,6 +533,12 @@ export default function OperationsPage({
               <div className="statBox">
                 <div className="statLabel">Comments</div>
                 <div className="statValue">{analytics.totals.comments}</div>
+              </div>
+              <div className="statBox">
+                <div className="statLabel">Helpful Score</div>
+                <div className="statValue">
+                  {helpfulPct !== null ? `${helpfulPct}%` : '—'}
+                </div>
               </div>
             </div>
 
@@ -515,6 +617,40 @@ export default function OperationsPage({
                   ))
                 )}
               </div>
+            </div>
+
+            <div className="panel stack">
+              <div className="rowBetween">
+                <div className="toolbar">
+                  <ThumbsUp size={15} />
+                  <strong>Reader Feedback Notes ({fbYes} helpful · {fbNo} needs work)</strong>
+                </div>
+              </div>
+              {!analytics.feedback?.recentNotes?.length ? (
+                <span style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>
+                  No written reader feedback notes yet.
+                </span>
+              ) : (
+                analytics.feedback.recentNotes.map((n) => (
+                  <div
+                    key={n.id}
+                    className="rowBetween"
+                    style={{
+                      fontSize: '0.85rem',
+                      padding: '0.5rem 0.65rem',
+                      borderRadius: '6px',
+                      background: 'var(--surface-subtle)',
+                    }}
+                  >
+                    <div>
+                      <strong>{n.post_title}</strong>: {n.note}
+                    </div>
+                    <span className={`badge ${n.helpful ? 'badgePublished' : 'badgeRejected'}`}>
+                      {n.helpful ? 'Helpful' : 'Needs work'}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </>
         )}
@@ -1001,11 +1137,68 @@ export default function OperationsPage({
         </form>
       )}
 
+      {user.role === 'admin' && (
+        <div className="panel stack">
+          <div className="rowBetween">
+            <div className="toolbar">
+              <DatabaseBackup size={16} />
+              <strong>SQLite + Docs Backups (.tar.gz)</strong>
+            </div>
+            <div className="toolbar">
+              <button
+                type="button"
+                className="btn btnSm"
+                disabled={creatingBackup}
+                onClick={async () => {
+                  setCreatingBackup(true);
+                  setError('');
+                  setMessage('');
+                  try {
+                    const res = await api.createBackup();
+                    setMessage(`Snapshot created: ${res.filename}`);
+                    await load();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Backup failed.');
+                  } finally {
+                    setCreatingBackup(false);
+                  }
+                }}
+              >
+                {creatingBackup ? 'Creating...' : 'Create Snapshot Now'}
+              </button>
+              <a
+                href="/api/backups/download"
+                className="btn btnPrimary btnSm"
+                download
+              >
+                <Download size={14} /> Download Full Backup
+              </a>
+            </div>
+          </div>
+          {backups.length > 0 && (
+            <div className="stack" style={{gap: '0.4rem'}}>
+              {backups.slice(0, 6).map((b) => (
+                <div
+                  key={b.filename}
+                  className="rowBetween"
+                  style={{fontSize: '0.84rem', padding: '0.4rem 0.6rem', background: 'var(--surface-subtle)', borderRadius: '6px'}}
+                >
+                  <span><code>{b.filename}</code> ({Math.max(1, Math.round(b.size_bytes / 1024))} KB)</span>
+                  <a href={`/api/backups/${encodeURIComponent(b.filename)}`} className="btn btnSm" download>
+                    <Download size={13} /> Download
+                  </a>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="tableWrap">
         <table className="table">
           <thead>
             <tr>
-              <th>Sidebar Label</th>
+              <th>Sidebar Label (Drag to Reorder)</th>
               <th>Slug</th>
               <th>Docs Directory</th>
               <th>Default View</th>
@@ -1014,9 +1207,29 @@ export default function OperationsPage({
             </tr>
           </thead>
           <tbody>
-            {contentTypes.map((ct) => (
-              <tr key={ct.id}>
-                <td><strong>{ct.name}</strong></td>
+            {contentTypes.map((ct, idx) => (
+              <tr
+                key={ct.id}
+                draggable={user.role !== 'contributor'}
+                onDragStart={() => setDragCtIdx(idx)}
+                onDragOver={(e) => {
+                  if (user.role !== 'contributor') e.preventDefault();
+                }}
+                onDrop={() => {
+                  if (dragCtIdx !== null) {
+                    void moveContentTypeOrder(dragCtIdx, idx);
+                    setDragCtIdx(null);
+                  }
+                }}
+              >
+                <td>
+                  <div style={{display: 'flex', alignItems: 'center', gap: '0.45rem'}}>
+                    {user.role !== 'contributor' && (
+                      <GripVertical size={14} style={{cursor: 'grab', color: 'var(--text-muted)'}} />
+                    )}
+                    <strong>{ct.name}</strong>
+                  </div>
+                </td>
                 <td>{ct.slug}</td>
                 <td><code>docs/{ct.directory || '.'}</code></td>
                 <td>{ct.default_view}</td>
@@ -1024,6 +1237,24 @@ export default function OperationsPage({
                 {user.role !== 'contributor' && (
                   <td>
                     <div className="toolbar">
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        title="Move up"
+                        disabled={idx === 0}
+                        onClick={() => void moveContentTypeOrder(idx, idx - 1)}
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        title="Move down"
+                        disabled={idx === contentTypes.length - 1}
+                        onClick={() => void moveContentTypeOrder(idx, idx + 1)}
+                      >
+                        <ArrowDown size={12} />
+                      </button>
                       <button
                         type="button"
                         className="btn btnSm"

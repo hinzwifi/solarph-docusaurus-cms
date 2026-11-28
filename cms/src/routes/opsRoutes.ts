@@ -1,5 +1,8 @@
+import {execFile} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import {promisify} from 'node:util';
 import {Router} from 'express';
 import {z} from 'zod';
 import type {AppConfig} from '../config.js';
@@ -9,8 +12,11 @@ import {
   requireRoles,
   type AuthedRequest,
 } from '../middleware/security.js';
+import {recordAudit} from '../services/audit.js';
 import type {AppriseNotifier} from '../services/notifier.js';
 import type {StorageService} from '../services/storage.js';
+
+const execFileAsync = promisify(execFile);
 
 const permissionUpdateSchema = z.object({
   role: z.enum(['admin', 'moderator', 'contributor']),
@@ -420,12 +426,257 @@ export function createOpsRoutes(
       )
       .all();
 
+    const feedbackTotals = db
+      .prepare(
+        `
+        SELECT
+          SUM(CASE WHEN helpful = 1 THEN 1 ELSE 0 END) as helpfulCount,
+          SUM(CASE WHEN helpful = 0 THEN 1 ELSE 0 END) as notHelpfulCount
+        FROM post_feedback
+      `,
+      )
+      .get() as {helpfulCount: number | null; notHelpfulCount: number | null};
+
+    const recentFeedback = db
+      .prepare(
+        `
+        SELECT pf.id, pf.helpful, pf.note, pf.created_at, p.title as post_title, p.slug as post_slug
+        FROM post_feedback pf
+        JOIN posts p ON p.id = pf.post_id
+        WHERE pf.note != ''
+        ORDER BY pf.created_at DESC
+        LIMIT 15
+      `,
+      )
+      .all();
+
     res.json({
       totals,
       dailyViews: [...dailyViews].reverse(),
       topPaths,
       topSearches,
+      feedback: {
+        helpfulCount: feedbackTotals?.helpfulCount || 0,
+        notHelpfulCount: feedbackTotals?.notHelpfulCount || 0,
+        recentNotes: recentFeedback,
+      },
     });
+  });
+
+  // --- Article Reactions ("Was This Helpful?") ---
+  router.get('/feedback', (req, res) => {
+    const postSlug =
+      typeof req.query.post_slug === 'string' ? req.query.post_slug.trim() : '';
+    const voterSeed =
+      typeof req.query.voter_seed === 'string' ? req.query.voter_seed.trim() : '';
+
+    if (!postSlug) {
+      res.json({helpful: 0, notHelpful: 0, myVote: null});
+      return;
+    }
+
+    const post = db
+      .prepare('SELECT id FROM posts WHERE slug = ?')
+      .get(postSlug) as {id: number} | undefined;
+    if (!post) {
+      res.json({helpful: 0, notHelpful: 0, myVote: null});
+      return;
+    }
+
+    const counts = db
+      .prepare(
+        `
+        SELECT
+          SUM(CASE WHEN helpful = 1 THEN 1 ELSE 0 END) as helpful,
+          SUM(CASE WHEN helpful = 0 THEN 1 ELSE 0 END) as notHelpful
+        FROM post_feedback
+        WHERE post_id = ?
+      `,
+      )
+      .get(post.id) as {helpful: number | null; notHelpful: number | null};
+
+    const mine = voterSeed
+      ? (db
+          .prepare('SELECT helpful FROM post_feedback WHERE post_id = ? AND voter_seed = ?')
+          .get(post.id, voterSeed) as {helpful: number} | undefined)
+      : undefined;
+
+    res.json({
+      helpful: counts?.helpful || 0,
+      notHelpful: counts?.notHelpful || 0,
+      myVote: mine ? Boolean(mine.helpful) : null,
+    });
+  });
+
+  router.post('/feedback', (req, res) => {
+    const postSlug =
+      typeof req.body?.post_slug === 'string' ? req.body.post_slug.trim() : '';
+    const voterSeed =
+      typeof req.body?.voter_seed === 'string' ? req.body.voter_seed.trim() : '';
+    const helpful = Boolean(req.body?.helpful);
+    const note =
+      typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) : '';
+
+    if (!postSlug || !voterSeed || voterSeed.length > 120) {
+      res.status(400).json({error: 'post_slug and voter_seed are required.'});
+      return;
+    }
+
+    const post = db
+      .prepare('SELECT id FROM posts WHERE slug = ?')
+      .get(postSlug) as {id: number} | undefined;
+    if (!post) {
+      res.status(404).json({error: 'Post not found.'});
+      return;
+    }
+
+    db.prepare(
+      `
+      INSERT INTO post_feedback (post_id, voter_seed, helpful, note)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(post_id, voter_seed) DO UPDATE SET
+        helpful = excluded.helpful,
+        note = CASE WHEN excluded.note != '' THEN excluded.note ELSE post_feedback.note END,
+        created_at = datetime('now')
+    `,
+    ).run(post.id, voterSeed, helpful ? 1 : 0, note);
+
+    const counts = db
+      .prepare(
+        `
+        SELECT
+          SUM(CASE WHEN helpful = 1 THEN 1 ELSE 0 END) as helpful,
+          SUM(CASE WHEN helpful = 0 THEN 1 ELSE 0 END) as notHelpful
+        FROM post_feedback
+        WHERE post_id = ?
+      `,
+      )
+      .get(post.id) as {helpful: number | null; notHelpful: number | null};
+
+    res.json({
+      helpful: counts?.helpful || 0,
+      notHelpful: counts?.notHelpful || 0,
+      myVote: helpful,
+    });
+  });
+
+  // --- Audit Log (Admin & Moderator) ---
+  router.get('/audit-logs', requireRoles('admin', 'moderator'), (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const logs = q
+      ? db
+          .prepare(
+            `
+            SELECT * FROM audit_logs
+            WHERE actor_username LIKE ? OR action LIKE ? OR details LIKE ?
+            ORDER BY id DESC
+            LIMIT 150
+          `,
+          )
+          .all(`%${q}%`, `%${q}%`, `%${q}%`)
+      : db
+          .prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 150')
+          .all();
+    res.json({logs});
+  });
+
+  // --- Automated SQLite + Docs Backup (Admin only) ---
+  async function createBackupArchive(destPath: string): Promise<number> {
+    const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solarph-bkp-'));
+    try {
+      const dbSnap = path.join(stageDir, 'cms.db');
+      // Escape single quotes safely for SQLite VACUUM INTO
+      const escapedSnap = dbSnap.replace(/'/g, "''");
+      db.exec(`VACUUM INTO '${escapedSnap}'`);
+
+      const tarArgs = ['-czf', destPath, '-C', stageDir, 'cms.db'];
+      if (fs.existsSync(config.docsDir)) {
+        tarArgs.push('-C', path.dirname(config.docsDir), path.basename(config.docsDir));
+      }
+      const brandingPath = path.join(config.repoRoot, 'site-branding.json');
+      if (fs.existsSync(brandingPath)) {
+        tarArgs.push('-C', config.repoRoot, 'site-branding.json');
+      }
+      await execFileAsync('tar', tarArgs);
+      return fs.statSync(destPath).size;
+    } finally {
+      fs.rmSync(stageDir, {recursive: true, force: true});
+    }
+  }
+
+  const backupsDir = path.join(path.dirname(config.dbPath), 'backups');
+
+  router.get('/backups', requireRoles('admin'), (_req, res) => {
+    fs.mkdirSync(backupsDir, {recursive: true});
+    const files = fs
+      .readdirSync(backupsDir)
+      .filter((f) => f.endsWith('.tar.gz'))
+      .map((name) => {
+        const stat = fs.statSync(path.join(backupsDir, name));
+        return {
+          filename: name,
+          size_bytes: stat.size,
+          created_at: stat.mtime.toISOString(),
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    res.json({backups: files});
+  });
+
+  router.post('/backups/create', requireRoles('admin'), async (req: AuthedRequest, res) => {
+    try {
+      fs.mkdirSync(backupsDir, {recursive: true});
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const filename = `solarph-backup-${stamp}.tar.gz`;
+      const destPath = path.join(backupsDir, filename);
+      const sizeBytes = await createBackupArchive(destPath);
+      recordAudit(
+        db,
+        req.user,
+        'backup.create',
+        'backup',
+        filename,
+        `Created hot SQLite + docs snapshot (${Math.round(sizeBytes / 1024)} KB)`,
+      );
+      res.status(201).json({filename, size_bytes: sizeBytes});
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Backup creation failed.',
+      });
+    }
+  });
+
+  router.get('/backups/download', requireRoles('admin'), async (req: AuthedRequest, res) => {
+    const tmpFile = path.join(
+      os.tmpdir(),
+      `solarph-backup-${Date.now()}.tar.gz`,
+    );
+    try {
+      await createBackupArchive(tmpFile);
+      recordAudit(db, req.user, 'backup.download', 'backup', 'live', 'Downloaded full backup');
+      res.download(tmpFile, `solarph-backup-${new Date().toISOString().slice(0, 10)}.tar.gz`, () => {
+        fs.rmSync(tmpFile, {force: true});
+      });
+    } catch (err) {
+      fs.rmSync(tmpFile, {force: true});
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Backup download failed.',
+      });
+    }
+  });
+
+  router.get('/backups/:filename', requireRoles('admin'), (req, res) => {
+    const safeName = path.basename(String(req.params.filename || ''));
+    if (!safeName.endsWith('.tar.gz')) {
+      res.status(400).json({error: 'Invalid backup filename.'});
+      return;
+    }
+    const fullPath = path.resolve(backupsDir, safeName);
+    if (!fullPath.startsWith(path.resolve(backupsDir)) || !fs.existsSync(fullPath)) {
+      res.status(404).json({error: 'Backup not found.'});
+      return;
+    }
+    res.download(fullPath, safeName);
   });
 
   // --- Configurable CMS Settings (Branding + Apprise + Site) ---

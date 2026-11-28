@@ -336,7 +336,25 @@ async function runTests() {
     const oldAdminMe = await apiFetch('/auth/me', {}, adminToken);
     assert.equal(oldAdminMe.body.user.role, 'moderator');
 
-    // 11. Analytics summary
+    // 11. Analytics summary + Helpful Feedback + Audit Log + Backup Snapshot + Reorder
+    await apiFetch('/feedback', {
+      method: 'POST',
+      body: JSON.stringify({
+        post_slug: 'solar-battery-tips',
+        voter_seed: 'reader-seed-1',
+        helpful: true,
+        note: 'Clear explanation!',
+      }),
+    });
+
+    const auditRes = await apiFetch('/audit-logs', {}, modToken);
+    assert.equal(auditRes.status, 200);
+    assert.ok(auditRes.body.logs.length >= 1);
+
+    const bkpRes = await apiFetch('/backups/create', {method: 'POST'}, modToken);
+    assert.equal(bkpRes.status, 201);
+    assert.ok(bkpRes.body.filename.endsWith('.tar.gz'));
+
     await apiFetch('/analytics/track', {
       method: 'POST',
       body: JSON.stringify({path: '/docs/intro', event_type: 'page_view'}),
@@ -345,6 +363,7 @@ async function runTests() {
     assert.equal(analytics.status, 200);
     assert.ok(analytics.body.totals.pageViews >= 1);
     assert.ok(analytics.body.totals.searches >= 1);
+    assert.equal(analytics.body.feedback.helpfulCount, 1);
 
     console.log('ALL 11 CMS API, AUTH, RBAC, CRUD, SEARCH, STORAGE & SCHEDULER TESTS PASSED!');
   } finally {

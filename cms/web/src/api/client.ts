@@ -136,6 +136,23 @@ export interface CommentItem {
   created_at: string;
 }
 
+export interface AuditLogItem {
+  id: number;
+  actor_username: string;
+  actor_role: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: string;
+  created_at: string;
+}
+
+export interface BackupItem {
+  filename: string;
+  size_bytes: number;
+  created_at: string;
+}
+
 export interface AnalyticsSummary {
   totals: {
     posts: number;
@@ -151,6 +168,18 @@ export interface AnalyticsSummary {
   dailyViews: {day: string; count: number}[];
   topPaths: {path: string; views: number}[];
   topSearches: {query: string; count: number}[];
+  feedback?: {
+    helpfulCount: number;
+    notHelpfulCount: number;
+    recentNotes: {
+      id: number;
+      helpful: number;
+      note: string;
+      created_at: string;
+      post_title: string;
+      post_slug: string;
+    }[];
+  };
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -216,6 +245,16 @@ export const api = {
     }),
   deleteContentType: (id: number) =>
     request<{ok: boolean}>(`/content-types/${id}`, {method: 'DELETE'}),
+  reorderContentTypes: (ids: number[]) =>
+    request<{ok: boolean}>('/content-types/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ids}),
+    }),
+  reorderPosts: (ids: number[]) =>
+    request<{ok: boolean}>('/posts/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ids}),
+    }),
 
   // Posts
   listPosts: (params?: URLSearchParams) =>
@@ -337,6 +376,15 @@ export const api = {
     }),
   testNotification: () =>
     request<{ok: boolean; detail: string}>('/notifications/test', {
+      method: 'POST',
+    }),
+  listAuditLogs: (q = '') =>
+    request<{logs: AuditLogItem[]}>(
+      `/audit-logs${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+    ),
+  listBackups: () => request<{backups: BackupItem[]}>('/backups'),
+  createBackup: () =>
+    request<{filename: string; size_bytes: number}>('/backups/create', {
       method: 'POST',
     }),
 

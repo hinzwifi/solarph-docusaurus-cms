@@ -1,11 +1,15 @@
 import React, {useEffect, useState} from 'react';
 import {
+  Activity,
+  ArrowDown,
+  ArrowUp,
   BarChart3,
   CalendarClock,
   CheckSquare,
   Columns3,
   Edit3,
   FileText,
+  GripVertical,
   Image as ImageIcon,
   LayoutGrid,
   LogOut,
@@ -40,6 +44,7 @@ type NavTab =
   | 'schedules'
   | 'comments'
   | 'analytics'
+  | 'audit'
   | 'users'
   | 'permissions'
   | 'settings';
@@ -88,6 +93,7 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('');
   const [editingPost, setEditingPost] = useState<Post | null | 'new'>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [dragPostIdx, setDragPostIdx] = useState<number | null>(null);
   const [docsBuilding, setDocsBuilding] = useState(false);
   const [docsBuildError, setDocsBuildError] = useState<string | null>(null);
   const [showBuildError, setShowBuildError] = useState(true);
@@ -200,6 +206,15 @@ export default function App() {
   async function handleDeletePost(postId: number) {
     await api.deletePost(postId);
     await loadContent();
+  }
+
+  async function movePostOrder(fromIdx: number, toIdx: number) {
+    if (toIdx < 0 || toIdx >= posts.length || fromIdx === toIdx) return;
+    const next = [...posts];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setPosts(next);
+    await api.reorderPosts(next.map((p) => p.id));
   }
 
   if (authLoading) {
@@ -345,6 +360,12 @@ export default function App() {
       roles: ['admin', 'moderator'],
     },
     {id: 'analytics', label: 'Analytics', icon: <BarChart3 size={16} />},
+    {
+      id: 'audit',
+      label: 'Audit Log',
+      icon: <Activity size={16} />,
+      roles: ['admin', 'moderator'],
+    },
     {
       id: 'users',
       label: 'Users & Roles',
@@ -647,12 +668,32 @@ export default function App() {
                           </td>
                         </tr>
                       ) : (
-                        posts.map((p) => (
-                          <tr key={p.id}>
+                        posts.map((p, idx) => (
+                          <tr
+                            key={p.id}
+                            draggable={Boolean(typeFilter) && user.role !== 'contributor'}
+                            onDragStart={() => setDragPostIdx(idx)}
+                            onDragOver={(e) => {
+                              if (typeFilter && user.role !== 'contributor') e.preventDefault();
+                            }}
+                            onDrop={() => {
+                              if (dragPostIdx !== null) {
+                                void movePostOrder(dragPostIdx, idx);
+                                setDragPostIdx(null);
+                              }
+                            }}
+                          >
                             <td>
-                              <strong>{p.title}</strong>
-                              <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
-                                /{p.slug}
+                              <div style={{display: 'flex', alignItems: 'center', gap: '0.45rem'}}>
+                                {typeFilter && user.role !== 'contributor' && (
+                                  <GripVertical size={14} style={{cursor: 'grab', color: 'var(--text-muted)'}} />
+                                )}
+                                <div>
+                                  <strong>{p.title}</strong>
+                                  <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
+                                    /{p.slug}
+                                  </div>
+                                </div>
                               </div>
                             </td>
                             <td>{p.content_type_name}</td>
@@ -667,6 +708,28 @@ export default function App() {
                             </td>
                             <td>
                               <div className="toolbar">
+                                {typeFilter && user.role !== 'contributor' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="btn btnSm"
+                                      title="Move up in sidebar"
+                                      disabled={idx === 0}
+                                      onClick={() => void movePostOrder(idx, idx - 1)}
+                                    >
+                                      <ArrowUp size={12} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btnSm"
+                                      title="Move down in sidebar"
+                                      disabled={idx === posts.length - 1}
+                                      onClick={() => void movePostOrder(idx, idx + 1)}
+                                    >
+                                      <ArrowDown size={12} />
+                                    </button>
+                                  </>
+                                )}
                                 <button
                                   type="button"
                                   className="btn btnSm"
