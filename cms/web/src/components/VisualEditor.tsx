@@ -1,22 +1,32 @@
-import React, {useMemo, useRef, useState} from 'react';
-import DOMPurify from 'dompurify';
-import hljs from 'highlight.js';
+import React, {useRef, useState} from 'react';
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import Image from '@tiptap/extension-image';
+import Link from '@tiptap/extension-link';
+import Placeholder from '@tiptap/extension-placeholder';
+import StarterKit from '@tiptap/starter-kit';
+import {EditorContent, useEditor} from '@tiptap/react';
+import {common, createLowlight} from 'lowlight';
+import {Markdown} from 'tiptap-markdown';
 import {
   Bold,
   Code2,
-  Eye,
+  FileCode,
   Heading2,
   Heading3,
   Image as ImageIcon,
   Italic,
   Link2,
+  List,
+  ListOrdered,
   MessageSquare,
+  Quote,
+  Redo2,
   Save,
   Send,
-  Table,
+  Undo2,
+  Upload,
   X,
 } from 'lucide-react';
-import {Marked} from 'marked';
 import {
   api,
   type ContentType,
@@ -25,17 +35,7 @@ import {
   type User,
 } from '../api/client';
 
-const marked = new Marked({
-  gfm: true,
-  breaks: false,
-  renderer: {
-    code({text, lang}) {
-      const language = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
-      const highlighted = hljs.highlight(text, {language}).value;
-      return `<pre><code class="hljs language-${language}">${highlighted}</code></pre>`;
-    },
-  },
-});
+const lowlight = createLowlight(common);
 
 interface Props {
   post: Post | null;
@@ -58,7 +58,9 @@ export default function VisualEditor({
     post?.content_type_id || contentTypes[0]?.id || 1,
   );
   const [excerpt, setExcerpt] = useState(post?.excerpt || '');
-  const [bodyMdx, setBodyMdx] = useState(post?.body_mdx || '# New Guide\n\nStart writing here...');
+  const [bodyMdx, setBodyMdx] = useState(
+    post?.body_mdx || '# New Guide\n\nStart writing here...',
+  );
   const [frontmatterJson, setFrontmatterJson] = useState(
     post?.frontmatter_json || '{\n  "sidebar_position": 1\n}',
   );
@@ -68,38 +70,108 @@ export default function VisualEditor({
   const [commentsEnabled, setCommentsEnabled] = useState<boolean>(
     post ? Boolean(post.comments_enabled) : true,
   );
+  const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'split' | 'write' | 'preview'>('split');
 
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const inlineImageInputRef = useRef<HTMLInputElement | null>(null);
 
-  const previewHtml = useMemo(() => {
-    const raw = marked.parse(bodyMdx) as string;
-    return DOMPurify.sanitize(raw);
-  }, [bodyMdx]);
+  async function uploadAndInsertImages(files: File[]) {
+    const imageFiles = files.filter((f) => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) return;
 
-  function insertSnippet(before: string, after = '', placeholder = '') {
-    const el = textareaRef.current;
-    if (!el) {
-      setBodyMdx((prev) => `${prev}\n${before}${placeholder}${after}`);
-      return;
+    setError('');
+    setUploadingImage(true);
+    try {
+      const res = await api.uploadMedia(imageFiles);
+      for (const item of res.media) {
+        if (editor && editorMode === 'visual') {
+          editor
+            .chain()
+            .focus()
+            .setImage({
+              src: item.url,
+              alt: item.alt_text || item.original_name,
+            })
+            .run();
+        } else {
+          setBodyMdx(
+            (prev) => `${prev}\n\n![${item.alt_text || item.original_name}](${item.url})\n`,
+          );
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Image upload failed.');
+    } finally {
+      setUploadingImage(false);
     }
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const selected = bodyMdx.slice(start, end) || placeholder;
-    const next =
-      bodyMdx.slice(0, start) + before + selected + after + bodyMdx.slice(end);
-    setBodyMdx(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(
-        start + before.length,
-        start + before.length + selected.length,
-      );
-    });
+  }
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        codeBlock: false,
+      }),
+      CodeBlockLowlight.configure({
+        lowlight,
+      }),
+      Image.configure({
+        inline: false,
+        allowBase64: false,
+      }),
+      Link.configure({
+        openOnClick: false,
+      }),
+      Placeholder.configure({
+        placeholder:
+          'Write your guide here… Paste or drag images anywhere between paragraphs.',
+      }),
+      Markdown.configure({
+        html: true,
+        transformPastedText: true,
+        transformCopiedText: true,
+      }),
+    ],
+    content: bodyMdx,
+    editorProps: {
+      handleDrop(_view, event) {
+        const files = Array.from(event.dataTransfer?.files || []);
+        if (files.some((f) => f.type.startsWith('image/'))) {
+          event.preventDefault();
+          void uploadAndInsertImages(files);
+          return true;
+        }
+        return false;
+      },
+      handlePaste(_view, event) {
+        const files = Array.from(event.clipboardData?.files || []);
+        if (files.some((f) => f.type.startsWith('image/'))) {
+          event.preventDefault();
+          void uploadAndInsertImages(files);
+          return true;
+        }
+        return false;
+      },
+    },
+    onUpdate({editor: ed}) {
+      const storage = ed.storage as unknown as {
+        markdown?: {getMarkdown: () => string};
+      };
+      if (storage.markdown?.getMarkdown) {
+        setBodyMdx(storage.markdown.getMarkdown());
+      }
+    },
+  });
+
+  function switchEditorMode(next: 'visual' | 'markdown') {
+    if (next === editorMode) return;
+    if (next === 'visual' && editor) {
+      editor.commands.setContent(bodyMdx);
+    }
+    setEditorMode(next);
   }
 
   async function openMediaPicker() {
@@ -110,6 +182,38 @@ export default function VisualEditor({
     } catch {
       // ignore
     }
+  }
+
+  function insertFromLibrary(item: MediaItem) {
+    if (editor && editorMode === 'visual' && item.mime_type.startsWith('image/')) {
+      editor
+        .chain()
+        .focus()
+        .setImage({src: item.url, alt: item.alt_text || item.original_name})
+        .run();
+    } else {
+      const md = item.mime_type.startsWith('image/')
+        ? `![${item.alt_text || item.original_name}](${item.url})`
+        : `[${item.original_name}](${item.url})`;
+      if (editor && editorMode === 'visual') {
+        editor.chain().focus().insertContent(md).run();
+      } else {
+        setBodyMdx((prev) => `${prev}\n\n${md}\n`);
+      }
+    }
+    setShowMediaPicker(false);
+  }
+
+  function insertLink() {
+    if (!editor) return;
+    const prevUrl = editor.getAttributes('link').href as string | undefined;
+    const url = window.prompt('Enter URL:', prevUrl || 'https://');
+    if (url === null) return;
+    if (url.trim() === '') {
+      editor.chain().focus().unsetLink().run();
+      return;
+    }
+    editor.chain().focus().setLink({href: url.trim()}).run();
   }
 
   function autoSlugFromTitle(val: string) {
@@ -136,21 +240,30 @@ export default function VisualEditor({
       return;
     }
 
+    let latestMarkdown = bodyMdx;
+    if (editor && editorMode === 'visual') {
+      const storage = editor.storage as unknown as {
+        markdown?: {getMarkdown: () => string};
+      };
+      if (storage.markdown?.getMarkdown) {
+        latestMarkdown = storage.markdown.getMarkdown();
+      }
+    }
+
     setSaving(true);
     try {
-      const targetStatus =
-        submitForReview
+      const targetStatus = submitForReview
+        ? 'pending_approval'
+        : user.role === 'contributor' && status === 'published'
           ? 'pending_approval'
-          : user.role === 'contributor' && status === 'published'
-            ? 'pending_approval'
-            : status;
+          : status;
 
       const payload = {
         content_type_id: contentTypeId,
         slug: slug.trim(),
         title: title.trim(),
         excerpt: excerpt.trim(),
-        body_mdx: bodyMdx,
+        body_mdx: latestMarkdown,
         frontmatter_json: frontmatterJson,
         status: targetStatus,
         comments_enabled: commentsEnabled,
@@ -172,15 +285,23 @@ export default function VisualEditor({
   return (
     <div className="stack">
       <div className="rowBetween">
-        <h2 className="pageTitle">{post ? `Edit: ${post.title}` : 'Create New Post'}</h2>
+        <h2 className="pageTitle">
+          {post ? `Edit: ${post.title}` : 'Create New Post'}
+        </h2>
         <div className="toolbar">
           <button
             type="button"
-            className="btn btnSm"
-            onClick={() => setActiveTab(activeTab === 'split' ? 'preview' : 'split')}
+            className={`btn btnSm ${editorMode === 'visual' ? 'btnPrimary' : ''}`}
+            onClick={() => switchEditorMode('visual')}
           >
-            <Eye size={15} />
-            {activeTab === 'split' ? 'Full Preview' : 'Split View'}
+            Visual (Tiptap)
+          </button>
+          <button
+            type="button"
+            className={`btn btnSm ${editorMode === 'markdown' ? 'btnPrimary' : ''}`}
+            onClick={() => switchEditorMode('markdown')}
+          >
+            <FileCode size={14} /> Raw MDX
           </button>
           <button type="button" className="btn btnSm" onClick={onClose}>
             <X size={15} /> Close
@@ -291,104 +412,195 @@ export default function VisualEditor({
         </div>
       </div>
 
-      <div
-        className={activeTab === 'split' ? 'editorSplit' : 'stack'}
-      >
-        {activeTab !== 'preview' && (
-          <div className="editorPane">
-            <div className="editorToolbar">
+      <div className="editorPane">
+        <div className="editorToolbar">
+          {editorMode === 'visual' && editor && (
+            <>
               <button
                 type="button"
-                className="btn btnSm"
+                className={`btn btnSm ${editor.isActive('heading', {level: 2}) ? 'toolbarBtnActive' : ''}`}
                 title="Heading 2"
-                onClick={() => insertSnippet('## ', '', 'Section Heading')}
+                onClick={() => editor.chain().focus().toggleHeading({level: 2}).run()}
               >
                 <Heading2 size={14} />
               </button>
               <button
                 type="button"
-                className="btn btnSm"
+                className={`btn btnSm ${editor.isActive('heading', {level: 3}) ? 'toolbarBtnActive' : ''}`}
                 title="Heading 3"
-                onClick={() => insertSnippet('### ', '', 'Subsection')}
+                onClick={() => editor.chain().focus().toggleHeading({level: 3}).run()}
               >
                 <Heading3 size={14} />
               </button>
               <button
                 type="button"
-                className="btn btnSm"
+                className={`btn btnSm ${editor.isActive('bold') ? 'toolbarBtnActive' : ''}`}
                 title="Bold"
-                onClick={() => insertSnippet('**', '**', 'bold text')}
+                onClick={() => editor.chain().focus().toggleBold().run()}
               >
                 <Bold size={14} />
               </button>
               <button
                 type="button"
-                className="btn btnSm"
+                className={`btn btnSm ${editor.isActive('italic') ? 'toolbarBtnActive' : ''}`}
                 title="Italic"
-                onClick={() => insertSnippet('_', '_', 'italic text')}
+                onClick={() => editor.chain().focus().toggleItalic().run()}
               >
                 <Italic size={14} />
               </button>
               <button
                 type="button"
-                className="btn btnSm"
-                title="Code Block"
-                onClick={() => insertSnippet('\n```ts\n', '\n```\n', 'const powerKw = 6.0;')}
+                className={`btn btnSm ${editor.isActive('bulletList') ? 'toolbarBtnActive' : ''}`}
+                title="Bullet List"
+                onClick={() => editor.chain().focus().toggleBulletList().run()}
+              >
+                <List size={14} />
+              </button>
+              <button
+                type="button"
+                className={`btn btnSm ${editor.isActive('orderedList') ? 'toolbarBtnActive' : ''}`}
+                title="Ordered List"
+                onClick={() => editor.chain().focus().toggleOrderedList().run()}
+              >
+                <ListOrdered size={14} />
+              </button>
+              <button
+                type="button"
+                className={`btn btnSm ${editor.isActive('blockquote') ? 'toolbarBtnActive' : ''}`}
+                title="Quote"
+                onClick={() => editor.chain().focus().toggleBlockquote().run()}
+              >
+                <Quote size={14} />
+              </button>
+              <button
+                type="button"
+                className={`btn btnSm ${editor.isActive('codeBlock') ? 'toolbarBtnActive' : ''}`}
+                title="Syntax Highlighted Code Block"
+                onClick={() => editor.chain().focus().toggleCodeBlock().run()}
               >
                 <Code2 size={14} />
               </button>
               <button
                 type="button"
-                className="btn btnSm"
-                title="Table"
-                onClick={() =>
-                  insertSnippet(
-                    '\n| Column A | Column B |\n| :--- | :--- |\n| Value 1 | Value 2 |\n',
-                  )
-                }
-              >
-                <Table size={14} />
-              </button>
-              <button
-                type="button"
-                className="btn btnSm"
-                title="Link"
-                onClick={() => insertSnippet('[', '](https://example.com)', 'link text')}
+                className={`btn btnSm ${editor.isActive('link') ? 'toolbarBtnActive' : ''}`}
+                title="Insert Link"
+                onClick={insertLink}
               >
                 <Link2 size={14} />
               </button>
               <button
                 type="button"
                 className="btn btnSm"
-                title="Insert Media"
-                onClick={openMediaPicker}
+                title="Undo"
+                onClick={() => editor.chain().focus().undo().run()}
               >
-                <ImageIcon size={14} /> Media
+                <Undo2 size={14} />
               </button>
-            </div>
-            <textarea
-              ref={textareaRef}
-              className="codeTextarea"
-              value={bodyMdx}
-              onChange={(e) => setBodyMdx(e.target.value)}
-              spellCheck={false}
-              aria-label="Markdown and MDX editor"
-            />
-          </div>
-        )}
+              <button
+                type="button"
+                className="btn btnSm"
+                title="Redo"
+                onClick={() => editor.chain().focus().redo().run()}
+              >
+                <Redo2 size={14} />
+              </button>
+            </>
+          )}
 
-        <div className="editorPane">
-          <div className="editorToolbar">
-            <span style={{fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)'}}>
-              Live Rendered Preview (Syntax Highlighted)
-            </span>
-          </div>
-          <div
-            className="previewPane"
-            dangerouslySetInnerHTML={{__html: previewHtml}}
+          <button
+            type="button"
+            className="btn btnSm"
+            disabled={uploadingImage}
+            title="Upload & Insert Picture at Cursor"
+            onClick={() => inlineImageInputRef.current?.click()}
+          >
+            <Upload size={14} /> {uploadingImage ? 'Uploading...' : 'Upload Image'}
+          </button>
+          <button
+            type="button"
+            className="btn btnSm"
+            title="Insert Picture from Media Library"
+            onClick={() => void openMediaPicker()}
+          >
+            <ImageIcon size={14} /> Media Library
+          </button>
+
+          <input
+            ref={inlineImageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files || []);
+              e.target.value = '';
+              void uploadAndInsertImages(files);
+            }}
           />
         </div>
+
+        {editorMode === 'visual' ? (
+          <div className="tiptapSurface">
+            <EditorContent editor={editor} />
+          </div>
+        ) : (
+          <textarea
+            className="codeTextarea"
+            value={bodyMdx}
+            onChange={(e) => setBodyMdx(e.target.value)}
+            spellCheck={false}
+            aria-label="Raw Markdown and MDX editor"
+          />
+        )}
       </div>
+
+      {showMediaPicker && (
+        <div className="panel stack">
+          <div className="rowBetween">
+            <strong>Insert Picture or File Inline at Cursor</strong>
+            <button
+              type="button"
+              className="btn btnSm"
+              onClick={() => setShowMediaPicker(false)}
+            >
+              Close
+            </button>
+          </div>
+          {mediaItems.length === 0 ? (
+            <p style={{margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem'}}>
+              No media uploaded yet. Click Upload Image above or add files in Media Manager.
+            </p>
+          ) : (
+            <div className="mediaGrid">
+              {mediaItems.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="btn"
+                  style={{flexDirection: 'column', alignItems: 'stretch', padding: '0.45rem'}}
+                  onClick={() => insertFromLibrary(m)}
+                >
+                  {m.mime_type.startsWith('image/') && (
+                    <img
+                      src={m.url}
+                      alt={m.alt_text || m.original_name}
+                      style={{
+                        height: '84px',
+                        width: '100%',
+                        objectFit: 'cover',
+                        borderRadius: '4px',
+                      }}
+                    />
+                  )}
+                  <span style={{fontSize: '0.78rem', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                    {m.original_name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="panel fieldGroup">
         <label className="fieldLabel" htmlFor="ed-fm">
@@ -403,45 +615,6 @@ export default function VisualEditor({
         />
       </div>
 
-      {showMediaPicker && (
-        <div className="panel stack">
-          <div className="rowBetween">
-            <strong>Insert from Media Library</strong>
-            <button
-              type="button"
-              className="btn btnSm"
-              onClick={() => setShowMediaPicker(false)}
-            >
-              Close
-            </button>
-          </div>
-          {mediaItems.length === 0 ? (
-            <p style={{margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem'}}>
-              No media uploaded yet. Upload files in the Media Manager tab first.
-            </p>
-          ) : (
-            <div className="mediaGrid">
-              {mediaItems.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className="btn"
-                  style={{flexDirection: 'column', alignItems: 'stretch', padding: '0.5rem'}}
-                  onClick={() => {
-                    insertSnippet(`![${m.alt_text || m.original_name}](${m.url})`);
-                    setShowMediaPicker(false);
-                  }}
-                >
-                  <span style={{fontSize: '0.8rem', overflow: 'hidden', textOverflow: 'ellipsis'}}>
-                    {m.original_name}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       <div className="rowBetween">
         <button type="button" className="btn" onClick={onClose}>
           Cancel
@@ -453,7 +626,7 @@ export default function VisualEditor({
                 type="button"
                 className="btn"
                 disabled={saving}
-                onClick={() => handleSave(false)}
+                onClick={() => void handleSave(false)}
               >
                 <Save size={15} /> Save Draft
               </button>
@@ -461,7 +634,7 @@ export default function VisualEditor({
                 type="button"
                 className="btn btnPrimary"
                 disabled={saving}
-                onClick={() => handleSave(true)}
+                onClick={() => void handleSave(true)}
               >
                 <Send size={15} /> Submit for Approval
               </button>
@@ -471,7 +644,7 @@ export default function VisualEditor({
               type="button"
               className="btn btnPrimary"
               disabled={saving}
-              onClick={() => handleSave(false)}
+              onClick={() => void handleSave(false)}
             >
               <Save size={15} /> {saving ? 'Saving...' : 'Save & Sync'}
             </button>

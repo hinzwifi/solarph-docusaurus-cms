@@ -561,6 +561,81 @@ button {
   padding: 0.45rem 0.65rem;
 }
 
+/* Tiptap WYSIWYG Editor */
+.tiptapSurface {
+  padding: 1rem 1.15rem;
+  min-height: 400px;
+  max-height: 620px;
+  overflow-y: auto;
+  font-size: 0.96rem;
+  line-height: 1.65;
+}
+
+.tiptapSurface .ProseMirror {
+  outline: none;
+  min-height: 360px;
+}
+
+.tiptapSurface .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-muted);
+  pointer-events: none;
+  height: 0;
+}
+
+.tiptapSurface .ProseMirror h1,
+.tiptapSurface .ProseMirror h2,
+.tiptapSurface .ProseMirror h3 {
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.25;
+}
+
+.tiptapSurface .ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+.tiptapSurface .ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tiptapSurface .ProseMirror pre {
+  background: #0d1117;
+  color: #e6edf3;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.tiptapSurface .ProseMirror code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+
+.tiptapSurface .ProseMirror blockquote {
+  margin: 0.85rem 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+.toolbarBtnActive {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
 /* Media Dropzone */
 .dropzone {
   border: 2px dashed var(--border-strong);
