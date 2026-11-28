@@ -774,23 +774,40 @@ export function createOpsRoutes(
     if (body.branding && typeof body.branding === 'object') {
       const b = body.branding as Record<string, string>;
       const brandingPath = path.join(config.repoRoot, 'site-branding.json');
-      fs.writeFileSync(
-        brandingPath,
-        `${JSON.stringify(body.branding, null, 2)}\n`,
-        'utf-8',
-      );
+      try {
+        fs.writeFileSync(
+          brandingPath,
+          `${JSON.stringify(body.branding, null, 2)}\n`,
+          'utf-8',
+        );
+      } catch (err) {
+        res.status(500).json({
+          error:
+            err instanceof Error
+              ? `Failed to write site-branding.json: ${err.message}`
+              : 'Failed to write site-branding.json.',
+        });
+        return;
+      }
       // #11 Sync brand primary color to Docusaurus custom.css if provided
       if (b.primaryColor && /^#[0-9a-fA-F]{6}$/.test(b.primaryColor)) {
         const customCssPath = path.join(config.repoRoot, 'src', 'css', 'custom.css');
-        if (fs.existsSync(customCssPath)) {
-          const css = fs.readFileSync(customCssPath, 'utf-8');
-          const markerStart = '/* CMS-BRAND-START */';
-          const markerEnd = '/* CMS-BRAND-END */';
-          const block = `${markerStart}\n:root { --ifm-color-primary: ${b.primaryColor}; --ifm-color-primary-dark: ${b.primaryColor}; --ifm-color-primary-darker: ${b.primaryColor}; }\n${markerEnd}`;
-          const nextCss = css.includes(markerStart)
-            ? css.replace(new RegExp(`${markerStart}[\\s\\S]*?${markerEnd}`), block)
-            : `${css.trimEnd()}\n\n${block}\n`;
-          fs.writeFileSync(customCssPath, nextCss, 'utf-8');
+        try {
+          if (fs.existsSync(customCssPath)) {
+            const css = fs.readFileSync(customCssPath, 'utf-8');
+            const markerStart = '/* CMS-BRAND-START */';
+            const markerEnd = '/* CMS-BRAND-END */';
+            const block = `${markerStart}\n:root { --ifm-color-primary: ${b.primaryColor}; --ifm-color-primary-dark: ${b.primaryColor}; --ifm-color-primary-darker: ${b.primaryColor}; }\n${markerEnd}`;
+            const startIdx = css.indexOf(markerStart);
+            const endIdx = css.indexOf(markerEnd);
+            const nextCss =
+              startIdx !== -1 && endIdx !== -1 && endIdx > startIdx
+                ? `${css.slice(0, startIdx)}${block}${css.slice(endIdx + markerEnd.length)}`
+                : `${css.trimEnd()}\n\n${block}\n`;
+            fs.writeFileSync(customCssPath, nextCss, 'utf-8');
+          }
+        } catch {
+          // Do not fail branding save if custom.css is read-only
         }
       }
       onDocsChanged?.();
