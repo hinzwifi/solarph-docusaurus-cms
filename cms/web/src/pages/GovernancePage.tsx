@@ -7,6 +7,7 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  GitCompare,
   ShieldCheck,
   UserCheck,
   XCircle,
@@ -16,8 +17,10 @@ import {
   api,
   type PermissionRow,
   type Post,
+  type PostRevision,
   type User,
 } from '../api/client';
+import DiffViewer from '../components/DiffViewer';
 
 const previewMarked = new Marked({
   gfm: true,
@@ -46,6 +49,8 @@ export default function GovernancePage({
 }: Props) {
   const [pendingPosts, setPendingPosts] = useState<Post[]>([]);
   const [previewPostId, setPreviewPostId] = useState<number | null>(null);
+  const [diffPostId, setDiffPostId] = useState<number | null>(null);
+  const [diffRevisions, setDiffRevisions] = useState<Record<number, PostRevision[]>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
@@ -189,10 +194,35 @@ export default function GovernancePage({
                     <button
                       type="button"
                       className={`btn btnSm ${isPreviewOpen ? 'btnPrimary' : ''}`}
-                      onClick={() => setPreviewPostId(isPreviewOpen ? null : post.id)}
+                      onClick={() => {
+                        setDiffPostId(null);
+                        setPreviewPostId(isPreviewOpen ? null : post.id);
+                      }}
                     >
                       {isPreviewOpen ? <EyeOff size={14} /> : <Eye size={14} />}
                       {isPreviewOpen ? 'Hide Preview' : 'Open Preview'}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btnSm ${diffPostId === post.id ? 'btnPrimary' : ''}`}
+                      onClick={async () => {
+                        if (diffPostId === post.id) {
+                          setDiffPostId(null);
+                          return;
+                        }
+                        setPreviewPostId(null);
+                        setDiffPostId(post.id);
+                        if (!diffRevisions[post.id]) {
+                          try {
+                            const r = await api.listRevisions(post.id);
+                            setDiffRevisions((prev) => ({...prev, [post.id]: r.revisions}));
+                          } catch {
+                            // ignore
+                          }
+                        }
+                      }}
+                    >
+                      <GitCompare size={14} /> Diff
                     </button>
                     {onOpenEditor && (
                       <button
@@ -207,7 +237,18 @@ export default function GovernancePage({
                   </div>
                 </div>
 
-                {!isPreviewOpen ? (
+                {diffPostId === post.id ? (
+                  <DiffViewer
+                    beforeLabel={
+                      diffRevisions[post.id]?.[1]
+                        ? `Previous Rev #${diffRevisions[post.id][1].id}`
+                        : 'Empty (New Post)'
+                    }
+                    afterLabel="Submitted Version"
+                    beforeText={diffRevisions[post.id]?.[1]?.body_mdx || ''}
+                    afterText={post.body_mdx || ''}
+                  />
+                ) : !isPreviewOpen ? (
                   <p style={{margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)'}}>
                     {post.excerpt || post.body_mdx.slice(0, 220)}
                   </p>

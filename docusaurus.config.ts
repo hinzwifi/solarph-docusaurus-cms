@@ -1,10 +1,45 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
-const config: Config = {
+interface SiteBranding {
+  title: string;
+  tagline: string;
+  navbarTitle: string;
+  logoUrl: string;
+  footerCopyright: string;
+}
+
+const defaultBranding: SiteBranding = {
   title: 'SolarPH Handbook',
   tagline: 'A practical, beginner-friendly guide to home solar in the Philippines',
+  navbarTitle: 'SolarPH Handbook',
+  logoUrl: 'img/logo.svg',
+  footerCopyright: `Copyright © ${new Date().getFullYear()} SolarPH Handbook. Built with Docusaurus.`,
+};
+
+let branding: SiteBranding = defaultBranding;
+try {
+  const brandingPath = path.join(__dirname, 'site-branding.json');
+  if (fs.existsSync(brandingPath)) {
+    const parsed = JSON.parse(fs.readFileSync(brandingPath, 'utf-8')) as Partial<SiteBranding>;
+    branding = {
+      title: parsed.title?.trim() || defaultBranding.title,
+      tagline: parsed.tagline?.trim() || defaultBranding.tagline,
+      navbarTitle: parsed.navbarTitle?.trim() || parsed.title?.trim() || defaultBranding.navbarTitle,
+      logoUrl: parsed.logoUrl?.trim() || defaultBranding.logoUrl,
+      footerCopyright: parsed.footerCopyright?.trim() || defaultBranding.footerCopyright,
+    };
+  }
+} catch {
+  branding = defaultBranding;
+}
+
+const config: Config = {
+  title: branding.title,
+  tagline: branding.tagline,
   favicon: 'img/favicon.ico',
 
   future: {
@@ -51,10 +86,10 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: 'SolarPH Handbook',
+      title: branding.navbarTitle,
       logo: {
-        alt: 'SolarPH Handbook Logo',
-        src: 'img/logo.svg',
+        alt: `${branding.navbarTitle} Logo`,
+        src: branding.logoUrl,
       },
       items: [
         {
@@ -126,7 +161,7 @@ const config: Config = {
           ],
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} SolarPH Handbook. Built with Docusaurus.`,
+      copyright: branding.footerCopyright,
     },
     prism: {
       theme: prismThemes.github,

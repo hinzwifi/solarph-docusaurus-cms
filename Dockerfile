@@ -15,7 +15,7 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --no-audit --no-fund --prefer-offline
-COPY docusaurus.config.ts sidebars.ts tsconfig.json ./
+COPY docusaurus.config.ts sidebars.ts tsconfig.json site-branding.json ./
 COPY docs ./docs
 COPY src ./src
 COPY static ./static
@@ -50,6 +50,7 @@ ENV CMS_PORT=4000
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/docusaurus.config.ts ./docusaurus.config.ts
+COPY --from=builder /app/site-branding.json ./site-branding.json
 COPY --from=builder /app/sidebars.ts ./sidebars.ts
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/src ./src

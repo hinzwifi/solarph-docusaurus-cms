@@ -19,7 +19,19 @@ services:
       DOCS_DIR: /app/docs
       DOCUSAURUS_BUILD_DIR: /app/build
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      APPRISE_API_URL: ${APPRISE_API_URL:-http://apprise:8000/notify}
+      APPRISE_URLS: ${APPRISE_URLS:-}
     volumes:
       - ./data:/app/data
       - ./uploads:/app/uploads
       - ./docs:/app/docs
+      - ./site-branding.json:/app/site-branding.json
+    depends_on:
+      - apprise
+
+  apprise:
+    image: caronc/apprise:latest
+    container_name: solarph-apprise
+    restart: unless-stopped
+    environment:
+      APPRISE_STATEFUL_MODE: simple

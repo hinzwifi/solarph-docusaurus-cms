@@ -170,6 +170,19 @@ async function runTests() {
     assert.equal(reviewRes.body.post.status, 'published');
     assert.ok(fs.existsSync(path.join(docsDir, reviewRes.body.post.file_path)));
 
+    // 5b. Revision History & One-Click Restore
+    const revsRes = await apiFetch(`/posts/${postId}/revisions`, {}, modToken);
+    assert.equal(revsRes.status, 200);
+    assert.ok(revsRes.body.revisions.length >= 2);
+    const firstRevId = revsRes.body.revisions[revsRes.body.revisions.length - 1].id as number;
+
+    const restoreRes = await apiFetch(
+      `/posts/${postId}/revisions/${firstRevId}/restore`,
+      {method: 'POST'},
+      modToken,
+    );
+    assert.equal(restoreRes.status, 200);
+
     // 6. Full-text FTS5 & faceted search
     const searchRes = await apiFetch('/search?q=LiFePO4', {}, adminToken);
     assert.equal(searchRes.status, 200);

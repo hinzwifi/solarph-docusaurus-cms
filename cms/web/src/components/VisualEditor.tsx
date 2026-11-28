@@ -13,6 +13,7 @@ import {
   FileCode,
   Heading2,
   Heading3,
+  History,
   Image as ImageIcon,
   Italic,
   Link2,
@@ -21,6 +22,7 @@ import {
   MessageSquare,
   Quote,
   Redo2,
+  RotateCcw,
   Save,
   Send,
   Undo2,
@@ -32,8 +34,10 @@ import {
   type ContentType,
   type MediaItem,
   type Post,
+  type PostRevision,
   type User,
 } from '../api/client';
+import DiffViewer from './DiffViewer';
 
 const lowlight = createLowlight(common);
 
@@ -76,6 +80,9 @@ export default function VisualEditor({
   const [error, setError] = useState('');
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [revisions, setRevisions] = useState<PostRevision[]>([]);
+  const [selectedRev, setSelectedRev] = useState<PostRevision | null>(null);
 
   const inlineImageInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -172,6 +179,41 @@ export default function VisualEditor({
       editor.commands.setContent(bodyMdx);
     }
     setEditorMode(next);
+  }
+
+  async function openHistory() {
+    if (!post) return;
+    if (showHistory) {
+      setShowHistory(false);
+      return;
+    }
+    setShowHistory(true);
+    try {
+      const res = await api.listRevisions(post.id);
+      setRevisions(res.revisions);
+      setSelectedRev(res.revisions[0] || null);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleRestoreRevision(rev: PostRevision) {
+    if (!post) return;
+    if (!window.confirm(`Restore revision #${rev.id} (${rev.edit_summary})?`)) return;
+    try {
+      const res = await api.restoreRevision(post.id, rev.id);
+      setTitle(res.post.title);
+      setExcerpt(res.post.excerpt);
+      setBodyMdx(res.post.body_mdx);
+      setFrontmatterJson(res.post.frontmatter_json);
+      if (editor) {
+        editor.commands.setContent(res.post.body_mdx);
+      }
+      setShowHistory(false);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Restore failed.');
+    }
   }
 
   async function openMediaPicker() {
@@ -303,6 +345,15 @@ export default function VisualEditor({
           >
             <FileCode size={14} /> Raw MDX
           </button>
+          {post && (
+            <button
+              type="button"
+              className={`btn btnSm ${showHistory ? 'btnPrimary' : ''}`}
+              onClick={() => void openHistory()}
+            >
+              <History size={14} /> History
+            </button>
+          )}
           <button type="button" className="btn btnSm" onClick={onClose}>
             <X size={15} /> Close
           </button>
@@ -553,6 +604,65 @@ export default function VisualEditor({
           />
         )}
       </div>
+
+      {showHistory && post && (
+        <div className="panel stack">
+          <div className="rowBetween">
+            <strong>Revision History ({revisions.length})</strong>
+            <button
+              type="button"
+              className="btn btnSm"
+              onClick={() => setShowHistory(false)}
+            >
+              Close
+            </button>
+          </div>
+          {revisions.length === 0 ? (
+            <p style={{margin: 0, color: 'var(--text-muted)', fontSize: '0.86rem'}}>
+              No saved revisions yet.
+            </p>
+          ) : (
+            <>
+              <div className="toolbar">
+                {revisions.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className={`btn btnSm ${selectedRev?.id === r.id ? 'btnPrimary' : ''}`}
+                    onClick={() => setSelectedRev(r)}
+                  >
+                    #{r.id} · {r.edited_by_username || 'system'} ({r.created_at.slice(5, 16)})
+                  </button>
+                ))}
+              </div>
+              {selectedRev && (
+                <>
+                  <div className="rowBetween" style={{fontSize: '0.84rem'}}>
+                    <span>
+                      <strong>{selectedRev.edit_summary}</strong> — {selectedRev.status}
+                    </span>
+                    {user.role !== 'contributor' && (
+                      <button
+                        type="button"
+                        className="btn btnPrimary btnSm"
+                        onClick={() => void handleRestoreRevision(selectedRev)}
+                      >
+                        <RotateCcw size={13} /> Restore This Version
+                      </button>
+                    )}
+                  </div>
+                  <DiffViewer
+                    beforeLabel={`Revision #${selectedRev.id}`}
+                    afterLabel="Current Editor"
+                    beforeText={selectedRev.body_mdx}
+                    afterText={bodyMdx}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {showMediaPicker && (
         <div className="panel stack">

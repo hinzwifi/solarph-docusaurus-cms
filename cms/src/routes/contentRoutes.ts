@@ -14,6 +14,7 @@ import {
   syncPostToDocusaurus,
   type PostSyncRecord,
 } from '../services/docusaurusSync.js';
+import type {AppriseNotifier} from '../services/notifier.js';
 
 const contentTypeSchema = z.object({
   slug: z
@@ -73,8 +74,38 @@ export function createContentRoutes(
   db: DbClient,
   config: AppConfig,
   onDocsChanged?: () => void,
+  notifier?: AppriseNotifier,
 ): Router {
   const router = Router();
+
+  function saveRevision(
+    postId: number,
+    data: {
+      title: string;
+      excerpt: string;
+      body_mdx: string;
+      frontmatter_json: string;
+      status: string;
+    },
+    editedBy: number | null,
+    summary: string,
+  ): void {
+    db.prepare(
+      `
+      INSERT INTO post_revisions (post_id, title, excerpt, body_mdx, frontmatter_json, status, edited_by, edit_summary)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    ).run(
+      postId,
+      data.title,
+      data.excerpt,
+      data.body_mdx,
+      data.frontmatter_json,
+      data.status,
+      editedBy,
+      summary,
+    );
+  }
 
   // --- Content Types (Configurable) ---
   router.get('/content-types', (_req, res) => {
@@ -402,6 +433,28 @@ export function createContentRoutes(
         onDocsChanged?.();
       }
 
+      saveRevision(
+        postId,
+        {
+          title: d.title,
+          excerpt: d.excerpt,
+          body_mdx: d.body_mdx,
+          frontmatter_json: d.frontmatter_json,
+          status: finalStatus,
+        },
+        user.id,
+        'Initial version',
+      );
+
+      if (finalStatus === 'pending_approval') {
+        notifier?.notifyAsync(
+          'submission',
+          'New Post Pending Approval',
+          `${user.username} submitted "${d.title}" (/${d.slug}) for review.`,
+          'info',
+        );
+      }
+
       const created = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId);
       res.status(201).json({
         post: created,
@@ -510,6 +563,28 @@ export function createContentRoutes(
       onDocsChanged?.();
     }
 
+    saveRevision(
+      id,
+      {
+        title: d.title ?? existing.title,
+        excerpt: d.excerpt ?? existing.excerpt,
+        body_mdx: d.body_mdx ?? existing.body_mdx,
+        frontmatter_json: d.frontmatter_json ?? existing.frontmatter_json,
+        status: nextStatus,
+      },
+      user.id,
+      user.role === 'contributor' ? 'Contributor edit (pending review)' : 'Updated post',
+    );
+
+    if (nextStatus === 'pending_approval') {
+      notifier?.notifyAsync(
+        'submission',
+        'Post Edit Pending Approval',
+        `${user.username} edited "${d.title ?? existing.title}" and submitted it for review.`,
+        'info',
+      );
+    }
+
     const updated = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
     res.json({post: updated});
   });
@@ -587,7 +662,114 @@ export function createContentRoutes(
         onDocsChanged?.();
       }
 
+      saveRevision(
+        id,
+        {
+          title: post.title,
+          excerpt: post.excerpt,
+          body_mdx: post.body_mdx,
+          frontmatter_json: post.frontmatter_json,
+          status: newStatus,
+        },
+        req.user!.id,
+        decision === 'reject'
+          ? `Rejected: ${review_notes || 'Changes requested'}`
+          : 'Approved & published',
+      );
+
+      notifier?.notifyAsync(
+        'review',
+        decision === 'reject' ? 'Post Rejected' : 'Post Approved & Published',
+        `${req.user!.username} ${decision === 'reject' ? 'rejected' : 'approved'} "${post.title}".`,
+        decision === 'reject' ? 'warning' : 'success',
+      );
+
       res.json({post: db.prepare('SELECT * FROM posts WHERE id = ?').get(id)});
+    },
+  );
+
+  // --- Revision History & One-Click Restore ---
+  router.get('/posts/:id/revisions', requireAuth, (req, res) => {
+    const id = Number(req.params.id);
+    const revisions = db
+      .prepare(
+        `
+        SELECT r.*, u.username as edited_by_username
+        FROM post_revisions r
+        LEFT JOIN users u ON u.id = r.edited_by
+        WHERE r.post_id = ?
+        ORDER BY r.id DESC
+        LIMIT 30
+      `,
+      )
+      .all(id);
+    res.json({revisions});
+  });
+
+  router.post(
+    '/posts/:id/revisions/:revId/restore',
+    requireRoles('admin', 'moderator'),
+    (req: AuthedRequest, res) => {
+      const postId = Number(req.params.id);
+      const revId = Number(req.params.revId);
+
+      const rev = db
+        .prepare('SELECT * FROM post_revisions WHERE id = ? AND post_id = ?')
+        .get(revId, postId) as
+        | {
+            id: number;
+            title: string;
+            excerpt: string;
+            body_mdx: string;
+            frontmatter_json: string;
+            status: string;
+          }
+        | undefined;
+
+      if (!rev) {
+        res.status(404).json({error: 'Revision not found.'});
+        return;
+      }
+
+      db.prepare(
+        `
+        UPDATE posts
+        SET title = ?, excerpt = ?, body_mdx = ?, frontmatter_json = ?, updated_at = datetime('now')
+        WHERE id = ?
+      `,
+      ).run(rev.title, rev.excerpt, rev.body_mdx, rev.frontmatter_json, postId);
+
+      const post = db
+        .prepare(
+          `
+          SELECT p.*, ct.directory
+          FROM posts p
+          JOIN content_types ct ON ct.id = p.content_type_id
+          WHERE p.id = ?
+        `,
+        )
+        .get(postId) as unknown as PostSyncRecord;
+
+      if (post.status === 'published') {
+        const syncedPath = syncPostToDocusaurus(config.docsDir, post);
+        db.prepare('UPDATE posts SET file_path = ? WHERE id = ?').run(syncedPath, postId);
+        onDocsChanged?.();
+      }
+
+      saveRevision(
+        postId,
+        {
+          title: rev.title,
+          excerpt: rev.excerpt,
+          body_mdx: rev.body_mdx,
+          frontmatter_json: rev.frontmatter_json,
+          status: post.status,
+        },
+        req.user!.id,
+        `Restored revision #${revId}`,
+      );
+
+      res.json({post: db.prepare('SELECT * FROM posts WHERE id = ?').get(postId)});
     },
   );
 

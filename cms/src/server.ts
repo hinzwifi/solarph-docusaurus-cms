@@ -14,6 +14,7 @@ import {createScheduleRoutes} from './routes/scheduleRoutes.js';
 import {purgeExpiredSessions} from './services/auth.js';
 import {DocusaurusBuilder} from './services/docusaurusBuilder.js';
 import {importExistingDocs} from './services/docusaurusSync.js';
+import {AppriseNotifier} from './services/notifier.js';
 import {ContentScheduler} from './services/scheduler.js';
 import {StorageService} from './services/storage.js';
 
@@ -30,6 +31,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   const config: AppConfig = {...loadConfig(), ...customConfig};
   const db = initDatabase(config.dbPath);
   const storage = new StorageService(config);
+  const notifier = new AppriseNotifier(db);
   const builder = new DocusaurusBuilder(
     config.repoRoot,
     config.nodeEnv !== 'test',
@@ -86,10 +88,10 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
 
   // API Routes
   app.use('/api', createAuthRoutes(db, config));
-  app.use('/api', createContentRoutes(db, config, triggerDocsRebuild));
+  app.use('/api', createContentRoutes(db, config, triggerDocsRebuild, notifier));
   app.use('/api', createMediaRoutes(db, storage));
   app.use('/api', createScheduleRoutes(db, scheduler));
-  app.use('/api', createOpsRoutes(db, storage));
+  app.use('/api', createOpsRoutes(db, storage, config, notifier, triggerDocsRebuild));
 
   // Local self-hosted media uploads
   fs.mkdirSync(config.uploadsDir, {recursive: true});

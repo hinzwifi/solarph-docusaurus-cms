@@ -46,6 +46,37 @@ export interface Post {
   snippet?: string;
 }
 
+export interface PostRevision {
+  id: number;
+  post_id: number;
+  title: string;
+  excerpt: string;
+  body_mdx: string;
+  frontmatter_json: string;
+  status: string;
+  edited_by: number | null;
+  edited_by_username?: string | null;
+  edit_summary: string;
+  created_at: string;
+}
+
+export interface SiteBranding {
+  title: string;
+  tagline: string;
+  navbarTitle: string;
+  logoUrl: string;
+  footerCopyright: string;
+}
+
+export interface AppriseSettings {
+  enabled: boolean;
+  apiUrl: string;
+  urls: string;
+  notifyOnSubmission: boolean;
+  notifyOnReview: boolean;
+  notifyOnComment: boolean;
+}
+
 export interface MediaItem {
   id: number;
   filename: string;
@@ -213,6 +244,12 @@ export const api = {
     }),
   deletePost: (id: number) =>
     request<{ok: boolean}>(`/posts/${id}`, {method: 'DELETE'}),
+  listRevisions: (postId: number) =>
+    request<{revisions: PostRevision[]}>(`/posts/${postId}/revisions`),
+  restoreRevision: (postId: number, revId: number) =>
+    request<{post: Post}>(`/posts/${postId}/revisions/${revId}/restore`, {
+      method: 'POST',
+    }),
 
   // Search
   search: (params: URLSearchParams) =>
@@ -290,12 +327,17 @@ export const api = {
   getSettings: () =>
     request<{
       settings: Record<string, unknown>;
+      apprise: AppriseSettings | null;
       storage: {active: string; configured: Record<string, boolean>};
     }>('/settings'),
   saveSettings: (payload: Record<string, unknown>) =>
     request<{ok: boolean}>('/settings', {
       method: 'PUT',
       body: JSON.stringify(payload),
+    }),
+  testNotification: () =>
+    request<{ok: boolean; detail: string}>('/notifications/test', {
+      method: 'POST',
     }),
 
   // Docusaurus live rebuild

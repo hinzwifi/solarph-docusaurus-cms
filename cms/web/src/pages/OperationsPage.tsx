@@ -1,24 +1,29 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
+  Bell,
   CalendarClock,
   Check,
   Edit3,
+  Globe,
   Heart,
   MessageSquare,
   Pause,
   Play,
   Plus,
   Save,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   api,
   type AnalyticsSummary,
+  type AppriseSettings,
   type CommentItem,
   type ContentType,
   type Post,
   type ScheduleItem,
+  type SiteBranding,
   type User,
 } from '../api/client';
 
@@ -44,6 +49,21 @@ export default function OperationsPage({
     active: string;
     configured: Record<string, boolean>;
   } | null>(null);
+  const [branding, setBranding] = useState<SiteBranding>({
+    title: 'SolarPH Handbook',
+    tagline: '',
+    navbarTitle: 'SolarPH Handbook',
+    logoUrl: 'img/logo.svg',
+    footerCopyright: '',
+  });
+  const [apprise, setApprise] = useState<AppriseSettings>({
+    enabled: false,
+    apiUrl: 'http://apprise:8000/notify',
+    urls: '',
+    notifyOnSubmission: true,
+    notifyOnReview: true,
+    notifyOnComment: true,
+  });
 
   // New schedule form
   const [schedPostId, setSchedPostId] = useState<number>(0);
@@ -80,6 +100,15 @@ export default function OperationsPage({
       } else {
         const res = await api.getSettings();
         setStorageInfo(res.storage);
+        if (res.settings.branding && typeof res.settings.branding === 'object') {
+          setBranding((prev) => ({
+            ...prev,
+            ...(res.settings.branding as Partial<SiteBranding>),
+          }));
+        }
+        if (res.apprise) {
+          setApprise(res.apprise);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load section.');
@@ -676,6 +705,201 @@ export default function OperationsPage({
           </div>
         </div>
       </div>
+
+      {user.role === 'admin' && (
+        <form
+          className="panel stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError('');
+            setMessage('');
+            try {
+              await api.saveSettings({branding});
+              setMessage('Site branding saved & Docusaurus rebuild triggered.');
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Failed to save branding.');
+            }
+          }}
+        >
+          <div className="rowBetween">
+            <div className="toolbar">
+              <Globe size={16} />
+              <strong>Docusaurus Site Branding &amp; SEO</strong>
+            </div>
+            <button type="submit" className="btn btnPrimary btnSm">
+              <Save size={14} /> Save Branding &amp; Rebuild
+            </button>
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: '0.75rem',
+            }}
+          >
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-title">Site Title</label>
+              <input
+                id="br-title"
+                className="input"
+                value={branding.title}
+                onChange={(e) => setBranding({...branding, title: e.target.value})}
+              />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-nav">Navbar Title</label>
+              <input
+                id="br-nav"
+                className="input"
+                value={branding.navbarTitle}
+                onChange={(e) => setBranding({...branding, navbarTitle: e.target.value})}
+              />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-logo">Logo Path or URL</label>
+              <input
+                id="br-logo"
+                className="input"
+                value={branding.logoUrl}
+                onChange={(e) => setBranding({...branding, logoUrl: e.target.value})}
+                placeholder="img/logo.svg or /uploads/..."
+              />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="br-tag">Tagline / SEO Subtitle</label>
+              <input
+                id="br-tag"
+                className="input"
+                value={branding.tagline}
+                onChange={(e) => setBranding({...branding, tagline: e.target.value})}
+              />
+            </div>
+            <div className="fieldGroup" style={{gridColumn: '1 / -1'}}>
+              <label className="fieldLabel" htmlFor="br-copy">Footer Copyright</label>
+              <input
+                id="br-copy"
+                className="input"
+                value={branding.footerCopyright}
+                onChange={(e) => setBranding({...branding, footerCopyright: e.target.value})}
+              />
+            </div>
+          </div>
+        </form>
+      )}
+
+      {user.role === 'admin' && (
+        <form
+          className="panel stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError('');
+            setMessage('');
+            try {
+              await api.saveSettings({apprise});
+              setMessage('Apprise notification settings saved.');
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Failed to save Apprise settings.');
+            }
+          }}
+        >
+          <div className="rowBetween">
+            <div className="toolbar">
+              <Bell size={16} />
+              <strong>Apprise Notifications (100+ Services: Discord, Telegram, ntfy, Slack, Home Assistant)</strong>
+            </div>
+            <div className="toolbar">
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={async () => {
+                  setError('');
+                  setMessage('');
+                  try {
+                    await api.saveSettings({apprise});
+                    const res = await api.testNotification();
+                    setMessage(res.detail);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Test notification failed.');
+                  }
+                }}
+              >
+                <Send size={13} /> Send Test
+              </button>
+              <button type="submit" className="btn btnPrimary btnSm">
+                <Save size={14} /> Save Apprise
+              </button>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '0.75rem',
+            }}
+          >
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="ap-url">Apprise API Endpoint</label>
+              <input
+                id="ap-url"
+                className="input"
+                value={apprise.apiUrl}
+                onChange={(e) => setApprise({...apprise, apiUrl: e.target.value})}
+                placeholder="http://apprise:8000/notify"
+              />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="ap-urls">
+                Apprise Notification URLs (comma-separated)
+              </label>
+              <input
+                id="ap-urls"
+                className="input"
+                value={apprise.urls}
+                onChange={(e) => setApprise({...apprise, urls: e.target.value})}
+                placeholder="discord://id/token, tgram://bot/chat, ntfy://topic"
+              />
+            </div>
+          </div>
+
+          <div className="toolbar" style={{gap: '1rem'}}>
+            <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.86rem'}}>
+              <input
+                type="checkbox"
+                checked={apprise.enabled}
+                onChange={(e) => setApprise({...apprise, enabled: e.target.checked})}
+              />
+              Enable Apprise Alerts
+            </label>
+            <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.86rem'}}>
+              <input
+                type="checkbox"
+                checked={apprise.notifyOnSubmission}
+                onChange={(e) =>
+                  setApprise({...apprise, notifyOnSubmission: e.target.checked})
+                }
+              />
+              Pending Approvals
+            </label>
+            <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.86rem'}}>
+              <input
+                type="checkbox"
+                checked={apprise.notifyOnReview}
+                onChange={(e) => setApprise({...apprise, notifyOnReview: e.target.checked})}
+              />
+              Post Approved / Rejected
+            </label>
+            <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.86rem'}}>
+              <input
+                type="checkbox"
+                checked={apprise.notifyOnComment}
+                onChange={(e) => setApprise({...apprise, notifyOnComment: e.target.checked})}
+              />
+              New Comments
+            </label>
+          </div>
+        </form>
+      )}
 
       {user.role !== 'contributor' && (
         <form className="panel stack" onSubmit={(e) => void handleSaveContentType(e)}>

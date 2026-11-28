@@ -105,6 +105,20 @@ export function initDatabase(dbPath: string): DbClient {
     CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status);
     CREATE INDEX IF NOT EXISTS idx_posts_author ON posts(author_id);
 
+    CREATE TABLE IF NOT EXISTS post_revisions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      excerpt TEXT NOT NULL DEFAULT '',
+      body_mdx TEXT NOT NULL DEFAULT '',
+      frontmatter_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'draft',
+      edited_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      edit_summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_revisions_post ON post_revisions(post_id);
+
     CREATE VIRTUAL TABLE IF NOT EXISTS posts_fts USING fts5(
       title,
       excerpt,

@@ -1,11 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {Router} from 'express';
 import {z} from 'zod';
+import type {AppConfig} from '../config.js';
 import type {DbClient} from '../db/database.js';
 import {
   requireAuth,
   requireRoles,
   type AuthedRequest,
 } from '../middleware/security.js';
+import type {AppriseNotifier} from '../services/notifier.js';
 import type {StorageService} from '../services/storage.js';
 
 const permissionUpdateSchema = z.object({
@@ -40,6 +44,9 @@ const trackSchema = z.object({
 export function createOpsRoutes(
   db: DbClient,
   storage: StorageService,
+  config: AppConfig,
+  notifier?: AppriseNotifier,
+  onDocsChanged?: () => void,
 ): Router {
   const router = Router();
 
@@ -236,6 +243,13 @@ export function createOpsRoutes(
       "INSERT INTO analytics_events (post_id, path, event_type) VALUES (?, ?, 'comment')",
     ).run(post.id, `/posts/${post.id}`);
 
+    notifier?.notifyAsync(
+      'comment',
+      'New Discussion Comment',
+      `${authorName} commented: "${d.body.slice(0, 120)}"`,
+      'info',
+    );
+
     const created = db
       .prepare(
         'SELECT id, post_id, parent_id, author_name, avatar_seed, body, status, created_at, 0 as like_count, 0 as liked_by_me FROM comments WHERE id = ?',
@@ -414,7 +428,7 @@ export function createOpsRoutes(
     });
   });
 
-  // --- Configurable CMS Settings ---
+  // --- Configurable CMS Settings (Branding + Apprise + Site) ---
   router.get('/settings', requireAuth, (_req, res) => {
     const rows = db.prepare('SELECT key, value_json FROM cms_settings').all() as {
       key: string;
@@ -428,8 +442,20 @@ export function createOpsRoutes(
         settings[r.key] = r.value_json;
       }
     }
+
+    // Load current site-branding.json if present
+    const brandingPath = path.join(config.repoRoot, 'site-branding.json');
+    if (!settings.branding && fs.existsSync(brandingPath)) {
+      try {
+        settings.branding = JSON.parse(fs.readFileSync(brandingPath, 'utf-8'));
+      } catch {
+        // ignore
+      }
+    }
+
     res.json({
       settings,
+      apprise: notifier?.getConfig() || null,
       storage: storage.getProviderSummary(),
     });
   });
@@ -451,8 +477,41 @@ export function createOpsRoutes(
       if (!/^[a-z0-9_-]{1,40}$/i.test(key)) continue;
       upsert.run(key, JSON.stringify(value));
     }
+
+    if (body.branding && typeof body.branding === 'object') {
+      const brandingPath = path.join(config.repoRoot, 'site-branding.json');
+      fs.writeFileSync(
+        brandingPath,
+        `${JSON.stringify(body.branding, null, 2)}\n`,
+        'utf-8',
+      );
+      onDocsChanged?.();
+    }
+
     res.json({ok: true});
   });
+
+  router.post(
+    '/notifications/test',
+    requireRoles('admin'),
+    async (_req, res) => {
+      if (!notifier) {
+        res.status(500).json({error: 'Notifier not initialized.'});
+        return;
+      }
+      const result = await notifier.send(
+        'SolarPH CMS Test Notification',
+        'Apprise notifications are connected and working.',
+        'success',
+        true,
+      );
+      if (!result.ok) {
+        res.status(400).json({error: result.detail});
+        return;
+      }
+      res.json(result);
+    },
+  );
 
   return router;
 }
