@@ -104,6 +104,8 @@ export function createOpsRoutes(
     const postIdParam = req.query.post_id ? Number(req.query.post_id) : null;
     const postSlug =
       typeof req.query.post_slug === 'string' ? req.query.post_slug.trim() : '';
+    const voterSeed =
+      typeof req.query.voter_seed === 'string' ? req.query.voter_seed.trim() : '';
 
     let resolvedPostId = postIdParam;
     let commentsEnabled = true;
@@ -133,19 +135,23 @@ export function createOpsRoutes(
     if (resolvedPostId) {
       const sql = isModerator
         ? `
-          SELECT c.*, p.title as post_title, p.slug as post_slug
+          SELECT c.*, p.title as post_title, p.slug as post_slug,
+                 (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.id) as like_count,
+                 EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = c.id AND cl.voter_seed = ?) as liked_by_me
           FROM comments c
           JOIN posts p ON p.id = c.post_id
           WHERE c.post_id = ?
           ORDER BY c.created_at ASC
         `
         : `
-          SELECT c.id, c.post_id, c.parent_id, c.author_name, c.avatar_seed, c.body, c.status, c.created_at
+          SELECT c.id, c.post_id, c.parent_id, c.author_name, c.avatar_seed, c.body, c.status, c.created_at,
+                 (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.id) as like_count,
+                 EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = c.id AND cl.voter_seed = ?) as liked_by_me
           FROM comments c
           WHERE c.post_id = ? AND c.status = 'approved'
           ORDER BY c.created_at ASC
         `;
-      const comments = db.prepare(sql).all(resolvedPostId);
+      const comments = db.prepare(sql).all(voterSeed, resolvedPostId);
       res.json({comments, comments_enabled: commentsEnabled});
       return;
     }
@@ -230,9 +236,53 @@ export function createOpsRoutes(
     ).run(post.id, `/posts/${post.id}`);
 
     const created = db
-      .prepare('SELECT * FROM comments WHERE id = ?')
+      .prepare(
+        'SELECT id, post_id, parent_id, author_name, avatar_seed, body, status, created_at, 0 as like_count, 0 as liked_by_me FROM comments WHERE id = ?',
+      )
       .get(Number(info.lastInsertRowid));
     res.status(201).json({comment: created});
+  });
+
+  // Toggle like on a comment by anonymous voter_seed
+  router.post('/comments/:id/like', (req, res) => {
+    const id = Number(req.params.id);
+    const voterSeed =
+      typeof req.body?.voter_seed === 'string' ? req.body.voter_seed.trim() : '';
+    if (!Number.isInteger(id) || id <= 0 || !voterSeed || voterSeed.length > 120) {
+      res.status(400).json({error: 'Valid comment ID and voter_seed are required.'});
+      return;
+    }
+
+    const exists = db.prepare('SELECT id FROM comments WHERE id = ?').get(id);
+    if (!exists) {
+      res.status(404).json({error: 'Comment not found.'});
+      return;
+    }
+
+    const existing = db
+      .prepare('SELECT id FROM comment_likes WHERE comment_id = ? AND voter_seed = ?')
+      .get(id, voterSeed) as {id: number} | undefined;
+
+    let liked = false;
+    if (existing) {
+      db.prepare('DELETE FROM comment_likes WHERE id = ?').run(existing.id);
+      liked = false;
+    } else {
+      db.prepare(
+        'INSERT INTO comment_likes (comment_id, voter_seed) VALUES (?, ?)',
+      ).run(id, voterSeed);
+      liked = true;
+    }
+
+    const countRow = db
+      .prepare('SELECT COUNT(*) as c FROM comment_likes WHERE comment_id = ?')
+      .get(id) as {c: number};
+
+    res.json({
+      comment_id: id,
+      liked,
+      like_count: countRow.c,
+    });
   });
 
   router.patch(

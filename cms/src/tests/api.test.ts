@@ -172,6 +172,22 @@ async function runTests() {
     assert.equal(replyOk.status, 201);
     assert.equal(replyOk.body.comment.parent_id, parentCommentId);
 
+    const likeOn = await apiFetch(`/comments/${parentCommentId}/like`, {
+      method: 'POST',
+      body: JSON.stringify({voter_seed: 'seed-kite-2'}),
+    });
+    assert.equal(likeOn.status, 200);
+    assert.equal(likeOn.body.liked, true);
+    assert.equal(likeOn.body.like_count, 1);
+
+    const likeOff = await apiFetch(`/comments/${parentCommentId}/like`, {
+      method: 'POST',
+      body: JSON.stringify({voter_seed: 'seed-kite-2'}),
+    });
+    assert.equal(likeOff.status, 200);
+    assert.equal(likeOff.body.liked, false);
+    assert.equal(likeOff.body.like_count, 0);
+
     await apiFetch(
       `/posts/${postId}`,
       {

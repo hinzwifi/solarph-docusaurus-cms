@@ -8,6 +8,8 @@ interface CommentRecord {
   avatar_seed: string;
   body: string;
   created_at: string;
+  like_count: number;
+  liked_by_me: number | boolean;
 }
 
 interface AnonIdentity {
@@ -15,11 +17,14 @@ interface AnonIdentity {
   seed: string;
 }
 
+type SortMode = 'popular' | 'newest' | 'oldest';
+
 interface Props {
   postSlug: string;
 }
 
 const STORAGE_KEY = 'solarph_anon_identity_v1';
+const PAGE_SIZE = 10;
 
 const ADJECTIVES = [
   'Solar',
@@ -131,7 +136,6 @@ function getOrCreateAnonIdentity(): AnonIdentity {
   return identity;
 }
 
-// GitHub-style deterministic 5x5 symmetric pixel identicon SVG
 function GitHubIdenticon({seed, size = 32}: {seed: string; size?: number}) {
   const hash1 = fnv1aHash(seed || 'anon');
   const hash2 = fnv1aHash(`color:${seed || 'anon'}`);
@@ -176,11 +180,35 @@ function GitHubIdenticon({seed, size = 32}: {seed: string; size?: number}) {
   );
 }
 
+function HeartIcon({filled}: {filled: boolean}) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+    </svg>
+  );
+}
+
 interface ThreadNode extends CommentRecord {
   replies: ThreadNode[];
 }
 
-function buildCommentTree(flat: CommentRecord[]): ThreadNode[] {
+function countAllReplies(node: ThreadNode): number {
+  let count = node.replies.length;
+  for (const r of node.replies) count += countAllReplies(r);
+  return count;
+}
+
+function buildCommentTree(flat: CommentRecord[], sortMode: SortMode): ThreadNode[] {
   const byId = new Map<number, ThreadNode>();
   for (const item of flat) {
     byId.set(item.id, {...item, replies: []});
@@ -193,6 +221,22 @@ function buildCommentTree(flat: CommentRecord[]): ThreadNode[] {
       roots.push(node);
     }
   }
+
+  roots.sort((a, b) => {
+    if (sortMode === 'popular') {
+      const likeDiff = (b.like_count || 0) - (a.like_count || 0);
+      if (likeDiff !== 0) return likeDiff;
+      const replyDiff = countAllReplies(b) - countAllReplies(a);
+      if (replyDiff !== 0) return replyDiff;
+      return b.created_at.localeCompare(a.created_at);
+    }
+    if (sortMode === 'newest') {
+      return b.created_at.localeCompare(a.created_at);
+    }
+    // oldest -> newest
+    return a.created_at.localeCompare(b.created_at);
+  });
+
   return roots;
 }
 
@@ -203,15 +247,19 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
     username: 'SolarGuest-0000',
     seed: 'solar-guest',
   });
+  const [sortMode, setSortMode] = useState<SortMode>('popular');
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [body, setBody] = useState('');
   const [replyingToId, setReplyingToId] = useState<number | null>(null);
   const [replyBody, setReplyBody] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
   useEffect(() => {
-    setIdentity(getOrCreateAnonIdentity());
+    const anon = getOrCreateAnonIdentity();
+    setIdentity(anon);
     let active = true;
-    const encoded = encodeURIComponent(postSlug);
+    const encodedSlug = encodeURIComponent(postSlug);
+    const encodedSeed = encodeURIComponent(anon.seed);
 
     fetch('/api/analytics/track', {
       method: 'POST',
@@ -219,7 +267,7 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
       body: JSON.stringify({path: `/docs/${postSlug}`, event_type: 'page_view'}),
     }).catch(() => {});
 
-    fetch(`/api/comments?post_slug=${encoded}`)
+    fetch(`/api/comments?post_slug=${encodedSlug}&voter_seed=${encodedSeed}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: {comments_enabled?: boolean; comments?: CommentRecord[]} | null) => {
         if (!active || !data) return;
@@ -233,11 +281,17 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
     };
   }, [postSlug]);
 
-  const tree = useMemo(() => buildCommentTree(comments), [comments]);
+  const sortedTree = useMemo(
+    () => buildCommentTree(comments, sortMode),
+    [comments, sortMode],
+  );
 
   if (!enabled) {
     return null;
   }
+
+  const visibleRoots = sortedTree.slice(0, visibleCount);
+  const remainingRoots = Math.max(0, sortedTree.length - visibleCount);
 
   async function postComment(text: string, parentId: number | null) {
     setStatusMsg('');
@@ -275,8 +329,30 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
     }
   }
 
+  async function toggleLike(commentId: number) {
+    try {
+      const res = await fetch(`/api/comments/${commentId}/like`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({voter_seed: identity.seed}),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {liked: boolean; like_count: number};
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId
+            ? {...c, like_count: data.like_count, liked_by_me: data.liked ? 1 : 0}
+            : c,
+        ),
+      );
+    } catch {
+      // ignore transient network errors
+    }
+  }
+
   function renderNode(node: ThreadNode, depth = 0): React.ReactElement {
     const isReplyingHere = replyingToId === node.id;
+    const isLiked = Boolean(node.liked_by_me);
     return (
       <div key={node.id} className={styles.threadNode}>
         <div className={styles.item}>
@@ -284,13 +360,24 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
             <GitHubIdenticon seed={node.avatar_seed || node.author_name} size={32} />
             <div className={styles.meta}>
               <span className={styles.authorName}>{node.author_name}</span>
-              <span className={styles.timestamp}>{node.created_at.slice(0, 16).replace('T', ' ')}</span>
+              <span className={styles.timestamp}>
+                {node.created_at.slice(0, 16).replace('T', ' ')}
+              </span>
             </div>
           </div>
 
           <div className={styles.bodyText}>{node.body}</div>
 
           <div className={styles.itemFooter}>
+            <button
+              type="button"
+              className={`${styles.likeBtn} ${isLiked ? styles.likeBtnActive : ''}`}
+              aria-pressed={isLiked}
+              onClick={() => void toggleLike(node.id)}
+            >
+              <HeartIcon filled={isLiked} />
+              <span>{node.like_count || 0}</span>
+            </button>
             <button
               type="button"
               className={styles.replyBtn}
@@ -348,7 +435,10 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
     <section className={styles.box} aria-label="Discussion">
       <div className={styles.headerRow}>
         <h3 className={styles.heading}>Discussion ({comments.length})</h3>
-        <div className={styles.identityChip} title="Anonymous device identity saved in browser cache">
+        <div
+          className={styles.identityChip}
+          title="Anonymous device identity saved in browser cache"
+        >
           <GitHubIdenticon seed={identity.seed} size={22} />
           <span>Posting as</span>
           <span className={styles.identityName}>{identity.username}</span>
@@ -378,9 +468,49 @@ export default function CmsComments({postSlug}: Props): React.ReactElement | nul
         </div>
       </form>
 
+      {sortedTree.length > 0 && (
+        <div className={styles.sortBar}>
+          <div className={styles.sortGroup} role="group" aria-label="Sort comments">
+            {(
+              [
+                ['popular', 'Popular'],
+                ['newest', 'Newest'],
+                ['oldest', 'Oldest'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                className={`${styles.sortBtn} ${
+                  sortMode === mode ? styles.sortBtnActive : ''
+                }`}
+                onClick={() => {
+                  setSortMode(mode);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className={styles.list}>
-        {tree.map((root) => renderNode(root, 0))}
+        {visibleRoots.map((root) => renderNode(root, 0))}
       </div>
+
+      {remainingRoots > 0 && (
+        <div className={styles.showMoreWrap}>
+          <button
+            type="button"
+            className={styles.showMoreBtn}
+            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+          >
+            Show more comments ({remainingRoots} remaining)
+          </button>
+        </div>
+      )}
     </section>
   );
 }

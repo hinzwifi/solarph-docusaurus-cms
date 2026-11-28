@@ -189,6 +189,15 @@ export function initDatabase(dbPath: string): DbClient {
     );
     CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id);
 
+    CREATE TABLE IF NOT EXISTS comment_likes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+      voter_seed TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(comment_id, voter_seed)
+    );
+    CREATE INDEX IF NOT EXISTS idx_comment_likes_comment ON comment_likes(comment_id);
+
     CREATE TABLE IF NOT EXISTS analytics_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
