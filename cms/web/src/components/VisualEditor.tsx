@@ -83,6 +83,15 @@ function normalizeMdxWidgets(md: string): string {
   return out;
 }
 
+function escapeWidgetsForTiptap(md: string): string {
+  // Escape PascalCase MDX widget tags before handing to ProseMirror/tiptap-markdown
+  // so ProseMirror renders them as visible text instead of stripping unknown HTML elements.
+  return normalizeMdxWidgets(md).replace(
+    /<(LiveCounterTable|LiveCounterGrid|LiveCounter|LiveTicker)([^>\n]*?)\/>/g,
+    (_m, tag: string, attrs: string) => `&lt;${tag}${attrs}/&gt;`,
+  );
+}
+
 interface Props {
   post: Post | null;
   contentTypes: ContentType[];
@@ -283,7 +292,7 @@ export default function VisualEditor({
         transformCopiedText: true,
       }),
     ],
-    content: bodyMdx,
+    content: escapeWidgetsForTiptap(bodyMdx),
     editorProps: {
       handleDrop(_view, event) {
         const files = Array.from(event.dataTransfer?.files || []);
@@ -324,7 +333,7 @@ export default function VisualEditor({
   function switchEditorMode(next: 'visual' | 'split' | 'markdown') {
     if (next === editorMode) return;
     if ((next === 'visual' || next === 'split') && editorMode === 'markdown' && editor) {
-      editor.commands.setContent(bodyMdx);
+      editor.commands.setContent(escapeWidgetsForTiptap(bodyMdx));
     }
     setEditorMode(next);
   }
@@ -355,7 +364,7 @@ export default function VisualEditor({
       setBodyMdx(res.post.body_mdx);
       setFrontmatterJson(res.post.frontmatter_json);
       if (editor) {
-        editor.commands.setContent(res.post.body_mdx);
+        editor.commands.setContent(escapeWidgetsForTiptap(res.post.body_mdx));
       }
       setShowHistory(false);
       onSaved();
@@ -595,7 +604,7 @@ export default function VisualEditor({
                 if (!tpl) return;
                 setBodyMdx(tpl.body_mdx);
                 setFrontmatterJson(tpl.frontmatter_json || '{}');
-                if (editor) editor.commands.setContent(tpl.body_mdx);
+                if (editor) editor.commands.setContent(escapeWidgetsForTiptap(tpl.body_mdx));
                 e.target.value = '';
               }}
             >
@@ -677,7 +686,7 @@ export default function VisualEditor({
               onClick={() => {
                 if (recoveredDraft.title) setTitle(recoveredDraft.title);
                 setBodyMdx(recoveredDraft.body_mdx);
-                if (editor) editor.commands.setContent(recoveredDraft.body_mdx);
+                if (editor) editor.commands.setContent(escapeWidgetsForTiptap(recoveredDraft.body_mdx));
                 setRecoveredDraft(null);
               }}
             >
