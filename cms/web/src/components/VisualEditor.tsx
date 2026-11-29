@@ -16,10 +16,9 @@ import {
   Bold,
   BookTemplate,
   Code2,
+  Columns2,
   FileCode,
   GitBranch,
-  Heading2,
-  Heading3,
   History,
   Image as ImageIcon,
   Italic,
@@ -28,6 +27,7 @@ import {
   ListOrdered,
   MessageSquare,
   Quote,
+  Radio,
   Redo2,
   RotateCcw,
   Save,
@@ -47,8 +47,10 @@ import {
   type PostRevision,
   type PostTemplate,
   type User,
+  type WatcherItem,
 } from '../api/client';
 import DiffViewer from './DiffViewer';
+import LiveMdxPreview from './LiveMdxPreview';
 
 const lowlight = createLowlight(common);
 
@@ -111,12 +113,14 @@ export default function VisualEditor({
   );
   const [locale, setLocale] = useState<string>(post?.locale || 'en');
   const [aiLoading, setAiLoading] = useState(false);
-  const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
+  const [editorMode, setEditorMode] = useState<'visual' | 'split' | 'markdown'>('visual');
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
+  const [watchers, setWatchers] = useState<WatcherItem[]>([]);
+  const [showWidgetPicker, setShowWidgetPicker] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [revisions, setRevisions] = useState<PostRevision[]>([]);
   const [selectedRev, setSelectedRev] = useState<PostRevision | null>(null);
@@ -158,7 +162,18 @@ export default function VisualEditor({
       .listTemplates()
       .then((res) => setTemplates(res.templates))
       .catch(() => {});
+    fetch('/api/public/watchers')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: {watchers?: WatcherItem[]} | null) => {
+        if (d?.watchers) setWatchers(d.watchers);
+      })
+      .catch(() => {});
   }, [draftStorageKey]);
+
+  const watcherGroups = useMemo(
+    () => Array.from(new Set(watchers.map((w) => w.group_slug).filter(Boolean))),
+    [watchers],
+  );
 
   // #2 Auto-save draft to localStorage
   useEffect(() => {
@@ -277,9 +292,9 @@ export default function VisualEditor({
     },
   });
 
-  function switchEditorMode(next: 'visual' | 'markdown') {
+  function switchEditorMode(next: 'visual' | 'split' | 'markdown') {
     if (next === editorMode) return;
-    if (next === 'visual' && editor) {
+    if ((next === 'visual' || next === 'split') && editorMode === 'markdown' && editor) {
       editor.commands.setContent(bodyMdx);
     }
     setEditorMode(next);
@@ -351,12 +366,13 @@ export default function VisualEditor({
   }
 
   function insertMarkdownSnippet(snippet: string) {
-    if (editor && editorMode === 'visual') {
+    if (editor && (editorMode === 'visual' || editorMode === 'split')) {
       editor.chain().focus().insertContent(snippet).run();
     } else {
       setBodyMdx((prev) => `${prev}\n\n${snippet}\n`);
     }
     setShowSlashMenu(false);
+    setShowWidgetPicker(false);
   }
 
   function insertCallout(kind: 'tip' | 'warning' | 'danger') {
@@ -464,7 +480,7 @@ export default function VisualEditor({
     }
 
     let latestMarkdown = bodyMdx;
-    if (editor && editorMode === 'visual') {
+    if (editor && (editorMode === 'visual' || editorMode === 'split')) {
       const storage = editor.storage as unknown as {
         markdown?: {getMarkdown: () => string};
       };
@@ -575,6 +591,13 @@ export default function VisualEditor({
             onClick={() => switchEditorMode('visual')}
           >
             Visual (Tiptap)
+          </button>
+          <button
+            type="button"
+            className={`btn btnSm ${editorMode === 'split' ? 'btnPrimary' : ''}`}
+            onClick={() => switchEditorMode('split')}
+          >
+            <Columns2 size={14} /> Split Preview
           </button>
           <button
             type="button"
@@ -746,24 +769,38 @@ export default function VisualEditor({
 
       <div className="editorPane">
         <div className="editorToolbar">
-          {editorMode === 'visual' && editor && (
+          {(editorMode === 'visual' || editorMode === 'split') && editor && (
             <>
-              <button
-                type="button"
-                className={`btn btnSm ${editor.isActive('heading', {level: 2}) ? 'toolbarBtnActive' : ''}`}
-                title="Heading 2"
-                onClick={() => editor.chain().focus().toggleHeading({level: 2}).run()}
+              <select
+                className="select"
+                style={{width: 'auto', fontSize: '0.8rem', padding: '0.24rem 0.45rem'}}
+                aria-label="Heading level"
+                value={
+                  ([1, 2, 3, 4, 5, 6] as const).find((lvl) =>
+                    editor.isActive('heading', {level: lvl}),
+                  ) || 0
+                }
+                onChange={(e) => {
+                  const lvl = Number(e.target.value);
+                  if (lvl === 0) {
+                    editor.chain().focus().setParagraph().run();
+                  } else {
+                    editor
+                      .chain()
+                      .focus()
+                      .toggleHeading({level: lvl as 1 | 2 | 3 | 4 | 5 | 6})
+                      .run();
+                  }
+                }}
               >
-                <Heading2 size={14} />
-              </button>
-              <button
-                type="button"
-                className={`btn btnSm ${editor.isActive('heading', {level: 3}) ? 'toolbarBtnActive' : ''}`}
-                title="Heading 3"
-                onClick={() => editor.chain().focus().toggleHeading({level: 3}).run()}
-              >
-                <Heading3 size={14} />
-              </button>
+                <option value={0}>Paragraph</option>
+                <option value={1}>Heading 1</option>
+                <option value={2}>Heading 2</option>
+                <option value={3}>Heading 3</option>
+                <option value={4}>Heading 4</option>
+                <option value={5}>Heading 5</option>
+                <option value={6}>Heading 6</option>
+              </select>
               <button
                 type="button"
                 className={`btn btnSm ${editor.isActive('bold') ? 'toolbarBtnActive' : ''}`}
@@ -915,6 +952,14 @@ export default function VisualEditor({
           >
             <ImageIcon size={14} /> Media Library
           </button>
+          <button
+            type="button"
+            className={`btn btnSm ${showWidgetPicker ? 'btnPrimary' : ''}`}
+            title="Insert Live Watcher Widget (Cube, Flex Grid, Ticker, or Table)"
+            onClick={() => setShowWidgetPicker((v) => !v)}
+          >
+            <Radio size={14} /> + Live Widget
+          </button>
           <select
             className="select"
             style={{width: 'auto', fontSize: '0.8rem', padding: '0.24rem 0.45rem'}}
@@ -947,6 +992,92 @@ export default function VisualEditor({
             }}
           />
         </div>
+
+        {showWidgetPicker && (
+          <div
+            className="stack"
+            style={{
+              padding: '0.65rem 0.85rem',
+              borderBottom: '1px solid var(--border)',
+              background: 'var(--surface-subtle)',
+              gap: '0.5rem',
+            }}
+          >
+            <div className="rowBetween">
+              <strong style={{fontSize: '0.82rem'}}>
+                Insert Live Watcher Widget (Auto-Synced — No Copy-Paste Needed)
+              </strong>
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={() => setShowWidgetPicker(false)}
+              >
+                <X size={13} />
+              </button>
+            </div>
+            {watchers.length === 0 ? (
+              <div style={{fontSize: '0.8rem', color: 'var(--text-muted)'}}>
+                No Live Watchers configured yet. Add providers in the Live Watchers sidebar tab first.
+              </div>
+            ) : (
+              <>
+                <div className="toolbar" style={{gap: '0.4rem', flexWrap: 'wrap'}}>
+                  <span style={{fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)'}}>
+                    Group Widgets:
+                  </span>
+                  {watcherGroups.map((g) => (
+                    <React.Fragment key={g}>
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => insertMarkdownSnippet(`<LiveCounterGrid group="${g}" />`)}
+                      >
+                        Flex Cubes Grid ({g})
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => insertMarkdownSnippet(`<LiveTicker group="${g}" />`)}
+                      >
+                        Ticker Strip ({g})
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => insertMarkdownSnippet(`<LiveCounterTable group="${g}" />`)}
+                      >
+                        Full Table + Calc ({g})
+                      </button>
+                    </React.Fragment>
+                  ))}
+                </div>
+                <div className="toolbar" style={{gap: '0.4rem', flexWrap: 'wrap'}}>
+                  <span style={{fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)'}}>
+                    Single Provider:
+                  </span>
+                  {watchers.map((w) => (
+                    <React.Fragment key={w.id}>
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => insertMarkdownSnippet(`<LiveCounter id="${w.slug}" compact />`)}
+                      >
+                        Cube: {w.name}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btnSm"
+                        onClick={() => insertMarkdownSnippet(`<LiveCounter id="${w.slug}" showHistory />`)}
+                      >
+                        Card + Chart: {w.name}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {showSlashMenu && (
           <div
@@ -1010,6 +1141,34 @@ export default function VisualEditor({
         {editorMode === 'visual' ? (
           <div className="tiptapSurface">
             <EditorContent editor={editor} />
+          </div>
+        ) : editorMode === 'split' ? (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              borderTop: '1px solid var(--border)',
+            }}
+          >
+            <div className="tiptapSurface" style={{borderRight: '1px solid var(--border)'}}>
+              <EditorContent editor={editor} />
+            </div>
+            <div style={{background: 'var(--surface)'}}>
+              <div
+                style={{
+                  padding: '0.4rem 0.85rem',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  borderBottom: '1px solid var(--border)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                Live Docusaurus Preview
+              </div>
+              <LiveMdxPreview markdown={bodyMdx} watchers={watchers} />
+            </div>
           </div>
         ) : (
           <textarea

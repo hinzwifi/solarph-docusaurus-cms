@@ -164,9 +164,11 @@ function WatcherDetailPanel({watcher}: {watcher: PublicWatcher}) {
 export function LiveCounter({
   id,
   showHistory = false,
+  compact = false,
 }: {
   id: string;
   showHistory?: boolean;
+  compact?: boolean;
 }): React.ReactElement | null {
   const [watcher, setWatcher] = useState<PublicWatcher | null>(null);
   const [expanded, setExpanded] = useState(showHistory);
@@ -185,6 +187,39 @@ export function LiveCounter({
   }, [id]);
 
   if (!watcher) return null;
+
+  if (compact) {
+    return (
+      <div className={styles.cubeWrap}>
+        <button
+          type="button"
+          className={styles.cubeCard}
+          onClick={() => setExpanded((v) => !v)}
+          title="Click to toggle rate history"
+        >
+          <span className={styles.cubeName}>{watcher.name}</span>
+          <span className={styles.cubeValue}>
+            {formatVal(watcher, watcher.current_value)}
+          </span>
+          <span className={styles.cubeFooter}>
+            <span>{watcher.current_period || 'Latest'}</span>
+            {watcher.delta !== null && (
+              <span className={watcher.delta <= 0 ? styles.deltaDown : styles.deltaUp}>
+                {watcher.delta > 0 ? '▲ +' : '▼ '}
+                {watcher.prefix}
+                {Math.abs(watcher.delta).toFixed(watcher.decimals)}
+              </span>
+            )}
+          </span>
+        </button>
+        {expanded && (
+          <div className={styles.card}>
+            <WatcherDetailPanel watcher={watcher} />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={styles.card}>
@@ -431,6 +466,127 @@ export function LiveCounterTable({
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+export function LiveCounterGrid({
+  group = 'ph-grid-rates',
+  title,
+}: {
+  group?: string;
+  title?: string;
+}): React.ReactElement {
+  const [watchers, setWatchers] = useState<PublicWatcher[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/public/watchers?group=${encodeURIComponent(group)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: {watchers?: PublicWatcher[]} | null) => {
+        if (active && d?.watchers) setWatchers(d.watchers);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [group]);
+
+  const selected = watchers.find((w) => w.id === selectedId) || null;
+
+  return (
+    <div className={styles.gridSection}>
+      {title && <div className={styles.cardTitle}>{title}</div>}
+      {watchers.length === 0 ? (
+        <p className={styles.emptyChart}>
+          No live counters in group <code>{group}</code> yet.
+        </p>
+      ) : (
+        <div className={styles.masonryFlex}>
+          {watchers.map((w) => {
+            const isSelected = w.id === selectedId;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                className={`${styles.cubeCard} ${isSelected ? styles.cubeCardActive : ''}`}
+                onClick={() => setSelectedId(isSelected ? null : w.id)}
+              >
+                <span className={styles.cubeName}>{w.name}</span>
+                <span className={styles.cubeValue}>
+                  {formatVal(w, w.current_value)}
+                </span>
+                <span className={styles.cubeFooter}>
+                  <span>{w.current_period || 'Latest'}</span>
+                  {w.delta !== null && (
+                    <span className={w.delta <= 0 ? styles.deltaDown : styles.deltaUp}>
+                      {w.delta > 0 ? '▲ +' : '▼ '}
+                      {w.prefix}
+                      {Math.abs(w.delta).toFixed(w.decimals)}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {selected && (
+        <div className={styles.card}>
+          <div className={styles.cardTop}>
+            <strong>{selected.name} — Rate History</strong>
+            <button
+              type="button"
+              className={styles.toggleBtn}
+              onClick={() => setSelectedId(null)}
+            >
+              Close
+            </button>
+          </div>
+          <WatcherDetailPanel watcher={selected} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LiveTicker({
+  group = 'ph-grid-rates',
+}: {
+  group?: string;
+}): React.ReactElement | null {
+  const [watchers, setWatchers] = useState<PublicWatcher[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/public/watchers?group=${encodeURIComponent(group)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: {watchers?: PublicWatcher[]} | null) => {
+        if (active && d?.watchers) setWatchers(d.watchers);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [group]);
+
+  if (watchers.length === 0) return null;
+
+  return (
+    <div className={styles.tickerStrip} role="region" aria-label="Live rates ticker">
+      {watchers.map((w) => (
+        <div key={w.id} className={styles.tickerPill}>
+          <span className={styles.tickerName}>{w.name}</span>
+          <strong className={styles.tickerVal}>{formatVal(w, w.current_value)}</strong>
+          {w.delta !== null && (
+            <span className={w.delta <= 0 ? styles.deltaDown : styles.deltaUp}>
+              {w.delta > 0 ? '▲' : '▼'}
+              {Math.abs(w.delta).toFixed(Math.min(w.decimals, 2))}
+            </span>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
