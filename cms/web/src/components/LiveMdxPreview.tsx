@@ -14,15 +14,29 @@ interface ParsedEmbed {
 }
 
 function parseEmbedLine(line: string): ParsedEmbed | null {
-  const m = /^<(LiveCounter|LiveCounterGrid|LiveTicker|LiveCounterTable)\s+([^>]*)\/?>$/.exec(
-    line.trim(),
-  );
+  const unescaped = line
+    .trim()
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/\\</g, '<')
+    .replace(/\\>/g, '>');
+  const m =
+    /^<(LiveCounterTable|LiveCounterGrid|LiveCounter|LiveTicker)\s+([^>]*)\/?>(?:<\/\1>)?$/i.exec(
+      unescaped,
+    );
   if (!m) return null;
-  const tag = m[1] as ParsedEmbed['tag'];
+  const tagMap: Record<string, ParsedEmbed['tag']> = {
+    livecounter: 'LiveCounter',
+    livecountergrid: 'LiveCounterGrid',
+    liveticker: 'LiveTicker',
+    livecountertable: 'LiveCounterTable',
+  };
+  const tag = tagMap[m[1].toLowerCase()] || 'LiveCounter';
   const attrs = m[2] || '';
-  const idMatch = /\bid=["']([^"']+)["']/.exec(attrs);
-  const grpMatch = /\bgroup=["']([^"']+)["']/.exec(attrs);
-  const compact = /\bcompact\b/.test(attrs);
+  const idMatch = /\bid=["']([^"']+)["']/i.exec(attrs);
+  const grpMatch = /\bgroup=["']([^"']+)["']/i.exec(attrs);
+  const compact = /\bcompact\b/i.test(attrs);
   return {
     tag,
     id: idMatch?.[1],

@@ -54,6 +54,35 @@ import LiveMdxPreview from './LiveMdxPreview';
 
 const lowlight = createLowlight(common);
 
+const WIDGET_TAG_MAP: Record<string, string> = {
+  livecounter: 'LiveCounter',
+  livecountergrid: 'LiveCounterGrid',
+  liveticker: 'LiveTicker',
+  livecountertable: 'LiveCounterTable',
+};
+
+function normalizeMdxWidgets(md: string): string {
+  // Unescape tiptap-markdown escaped widget tags (&lt;LiveCounter ... /&gt; or \<LiveCounter ... /\>)
+  let out = md.replace(
+    /(?:&lt;|\\?<)(\/?)(livecountertable|livecountergrid|livecounter|liveticker)([^&>\n]*?)(?:\/?)(?:&gt;|\\?>)(?:\s*(?:&lt;|\\?<)\/\2(?:&gt;|\\?>))?/gi,
+    (_full, closing: string, rawTag: string, rawAttrs: string) => {
+      if (closing) return '';
+      const properTag = WIDGET_TAG_MAP[rawTag.toLowerCase()] || rawTag;
+      const cleanAttrs = rawAttrs
+        .replace(/&quot;/g, '"')
+        .replace(/\bshowhistory(?:=["'][^"']*["'])?/gi, 'showHistory')
+        .replace(/\bcompact(?:=["'][^"']*["'])?/gi, 'compact')
+        .replace(/\bshowcalculator(?:=["'][^"']*["'])?/gi, 'showCalculator')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return cleanAttrs ? `<${properTag} ${cleanAttrs} />` : `<${properTag} />`;
+    },
+  );
+  // Collapse any accidental trailing closing tags
+  out = out.replace(/<\/(LiveCounter|LiveCounterGrid|LiveTicker|LiveCounterTable)>/gi, '');
+  return out;
+}
+
 interface Props {
   post: Post | null;
   contentTypes: ContentType[];
@@ -280,7 +309,7 @@ export default function VisualEditor({
         markdown?: {getMarkdown: () => string};
       };
       if (storage.markdown?.getMarkdown) {
-        setBodyMdx(storage.markdown.getMarkdown());
+        setBodyMdx(normalizeMdxWidgets(storage.markdown.getMarkdown()));
       }
       const {from} = ed.state.selection;
       const textBefore = ed.state.doc.textBetween(Math.max(0, from - 2), from, '\n');
@@ -367,7 +396,19 @@ export default function VisualEditor({
 
   function insertMarkdownSnippet(snippet: string) {
     if (editor && (editorMode === 'visual' || editorMode === 'split')) {
-      editor.chain().focus().insertContent(snippet).run();
+      if (snippet.trim().startsWith('<Live')) {
+        // Insert MDX widget as literal text paragraph so ProseMirror never mangles PascalCase JSX into lowercase HTML
+        editor
+          .chain()
+          .focus()
+          .insertContent({
+            type: 'paragraph',
+            content: [{type: 'text', text: snippet.trim()}],
+          })
+          .run();
+      } else {
+        editor.chain().focus().insertContent(snippet).run();
+      }
     } else {
       setBodyMdx((prev) => `${prev}\n\n${snippet}\n`);
     }
@@ -485,9 +526,10 @@ export default function VisualEditor({
         markdown?: {getMarkdown: () => string};
       };
       if (storage.markdown?.getMarkdown) {
-        latestMarkdown = storage.markdown.getMarkdown();
+        latestMarkdown = normalizeMdxWidgets(storage.markdown.getMarkdown());
       }
     }
+    latestMarkdown = normalizeMdxWidgets(latestMarkdown);
 
     setSaving(true);
     try {
