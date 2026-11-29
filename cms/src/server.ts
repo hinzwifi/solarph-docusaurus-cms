@@ -87,6 +87,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     config.nodeEnv !== 'test',
     {
       buildDir: config.docusaurusBuildDir,
+      slotsRoot: path.join(path.dirname(config.dbPath), 'builds'),
       db,
       notifier,
       onBuildSwapped: invalidatePublicCaches,
@@ -217,7 +218,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
       dbOk = false;
     }
 
-    const buildReady = fs.existsSync(path.join(config.docusaurusBuildDir, 'index.html'));
+    const buildReady = fs.existsSync(path.join(builder.getActiveBuildDir(), 'index.html'));
     let freeDiskMb: number | null = null;
     try {
       const statfs = fs.statfsSync(path.dirname(config.dbPath));
@@ -335,7 +336,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   });
 
   app.get('/sitemap.xml', (_req, res, next) => {
-    const staticSitemap = path.join(config.docusaurusBuildDir, 'sitemap.xml');
+    const staticSitemap = path.join(builder.getActiveBuildDir(), 'sitemap.xml');
     if (fs.existsSync(staticSitemap)) {
       res.setHeader('Cache-Control', 'public, max-age=300');
       res.sendFile(staticSitemap);
@@ -397,14 +398,14 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     });
   }
 
-  // #1 & #2 Serve built Docusaurus site at root (/) with tiered immutable/SWR caching
+  // #1 & #2 Serve built Docusaurus site from active blue-green slot with tiered immutable/SWR caching
   app.use('/', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
       next();
       return;
     }
     const isHashedAsset = req.path.startsWith('/assets/');
-    express.static(config.docusaurusBuildDir, {
+    express.static(builder.getActiveBuildDir(), {
       etag: true,
       maxAge: isHashedAsset ? '365d' : 0,
       immutable: isHashedAsset,
@@ -424,7 +425,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
       next();
       return;
     }
-    const indexHtml = path.join(config.docusaurusBuildDir, 'index.html');
+    const indexHtml = path.join(builder.getActiveBuildDir(), 'index.html');
     if (fs.existsSync(indexHtml)) {
       res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
       res.sendFile(indexHtml);

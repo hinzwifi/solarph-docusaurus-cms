@@ -26,14 +26,16 @@ export interface TriggerRebuildOptions {
 
 export class DocusaurusBuilder {
   private readonly repoRoot: string;
-  private readonly buildDir: string;
-  private readonly stagingDir: string;
-  private readonly prevDir: string;
+  private readonly fallbackBuildDir: string;
+  private readonly slotsRoot: string;
+  private readonly slotDirs: [string, string];
   private readonly enabled: boolean;
   private readonly db?: DbClient;
   private readonly notifier?: AppriseNotifier;
   private readonly onBuildSwapped?: () => void;
 
+  private activeBuildDir: string;
+  private previousBuildDir: string | null = null;
   private activeChild: ChildProcess | null = null;
   private buildTimer: NodeJS.Timeout | null = null;
   private debounceTimer: NodeJS.Timeout | null = null;
@@ -58,15 +60,19 @@ export class DocusaurusBuilder {
     enabled = true,
     opts?: {
       buildDir?: string;
+      slotsRoot?: string;
       db?: DbClient;
       notifier?: AppriseNotifier;
       onBuildSwapped?: () => void;
     },
   ) {
     this.repoRoot = repoRoot;
-    this.buildDir = opts?.buildDir || path.join(repoRoot, 'build');
-    this.stagingDir = path.join(path.dirname(this.buildDir), 'build-staging');
-    this.prevDir = path.join(path.dirname(this.buildDir), 'build-prev');
+    this.fallbackBuildDir = opts?.buildDir || path.join(repoRoot, 'build');
+    this.slotsRoot = opts?.slotsRoot || path.join(repoRoot, 'data', 'builds');
+    this.slotDirs = [
+      path.join(this.slotsRoot, 'slot-a'),
+      path.join(this.slotsRoot, 'slot-b'),
+    ];
     this.db = opts?.db;
     this.notifier = opts?.notifier;
     this.onBuildSwapped = opts?.onBuildSwapped;
@@ -74,8 +80,63 @@ export class DocusaurusBuilder {
       enabled &&
       fs.existsSync(path.join(repoRoot, 'docusaurus.config.ts')) &&
       fs.existsSync(path.join(repoRoot, 'node_modules', '.bin', 'docusaurus'));
-    this.status.hasPreviousBuild = fs.existsSync(path.join(this.prevDir, 'index.html'));
+
+    // Restore last active blue-green slot if present & valid, else default to /app/build
+    const savedActive = this.readStringSetting('active_build_dir');
+    const savedPrev = this.readStringSetting('previous_build_dir');
+    this.activeBuildDir =
+      savedActive && fs.existsSync(path.join(savedActive, 'index.html'))
+        ? savedActive
+        : this.fallbackBuildDir;
+    this.previousBuildDir =
+      savedPrev &&
+      savedPrev !== this.activeBuildDir &&
+      fs.existsSync(path.join(savedPrev, 'index.html'))
+        ? savedPrev
+        : null;
+
+    this.status.hasPreviousBuild = Boolean(
+      this.previousBuildDir && fs.existsSync(path.join(this.previousBuildDir, 'index.html')),
+    );
     this.status.minify = this.readMinifySetting();
+  }
+
+  getActiveBuildDir(): string {
+    if (fs.existsSync(path.join(this.activeBuildDir, 'index.html'))) {
+      return this.activeBuildDir;
+    }
+    return this.fallbackBuildDir;
+  }
+
+  private readStringSetting(key: string): string | null {
+    if (!this.db) return null;
+    try {
+      const row = this.db
+        .prepare('SELECT value_json FROM cms_settings WHERE key = ?')
+        .get(key) as {value_json: string} | undefined;
+      if (!row?.value_json) return null;
+      const parsed = JSON.parse(row.value_json);
+      return typeof parsed === 'string' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeStringSetting(key: string, value: string | null): void {
+    if (!this.db) return;
+    try {
+      this.db
+        .prepare(
+          `
+          INSERT INTO cms_settings (key, value_json, updated_at)
+          VALUES (?, ?, datetime('now'))
+          ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = datetime('now')
+        `,
+        )
+        .run(key, JSON.stringify(value));
+    } catch {
+      // Ignore persistence errors
+    }
   }
 
   private readMinifySetting(): boolean {
@@ -91,7 +152,9 @@ export class DocusaurusBuilder {
   }
 
   getStatus(): BuildStatus {
-    this.status.hasPreviousBuild = fs.existsSync(path.join(this.prevDir, 'index.html'));
+    this.status.hasPreviousBuild = Boolean(
+      this.previousBuildDir && fs.existsSync(path.join(this.previousBuildDir, 'index.html')),
+    );
     this.status.minify = this.readMinifySetting();
     return {...this.status};
   }
@@ -148,33 +211,31 @@ export class DocusaurusBuilder {
     this.status.logs = [...this.status.logs, ...lines].slice(-150);
   }
 
-  private atomicSwapStagingToLive(): void {
-    const stagedIndex = path.join(this.stagingDir, 'index.html');
+  private pickTargetSlot(): string {
+    return this.activeBuildDir === this.slotDirs[0] ? this.slotDirs[1] : this.slotDirs[0];
+  }
+
+  private activateBuiltSlot(targetSlot: string): void {
+    const stagedIndex = path.join(targetSlot, 'index.html');
     if (!fs.existsSync(stagedIndex)) {
       throw new Error('Staged build did not produce index.html; live site preserved.');
     }
 
-    // Remove old backup build-prev before rotating live -> build-prev
-    if (fs.existsSync(this.prevDir)) {
-      fs.rmSync(this.prevDir, {recursive: true, force: true});
+    // Instant in-memory blue-green pointer flip (avoids overlayfs EXDEV cross-device rename)
+    if (
+      this.activeBuildDir !== targetSlot &&
+      fs.existsSync(path.join(this.activeBuildDir, 'index.html'))
+    ) {
+      this.previousBuildDir = this.activeBuildDir;
     }
+    this.activeBuildDir = targetSlot;
 
-    const hadLive = fs.existsSync(this.buildDir);
-    if (hadLive) {
-      fs.renameSync(this.buildDir, this.prevDir);
-    }
+    this.writeStringSetting('active_build_dir', this.activeBuildDir);
+    this.writeStringSetting('previous_build_dir', this.previousBuildDir);
 
-    try {
-      fs.renameSync(this.stagingDir, this.buildDir);
-    } catch (err) {
-      // Restore live build immediately if rename failed
-      if (hadLive && fs.existsSync(this.prevDir) && !fs.existsSync(this.buildDir)) {
-        fs.renameSync(this.prevDir, this.buildDir);
-      }
-      throw err;
-    }
-
-    this.status.hasPreviousBuild = fs.existsSync(path.join(this.prevDir, 'index.html'));
+    this.status.hasPreviousBuild = Boolean(
+      this.previousBuildDir && fs.existsSync(path.join(this.previousBuildDir, 'index.html')),
+    );
     this.onBuildSwapped?.();
   }
 
@@ -182,29 +243,22 @@ export class DocusaurusBuilder {
     if (this.status.building) {
       throw new Error('Cannot rollback while a build is in progress.');
     }
-    const prevIndex = path.join(this.prevDir, 'index.html');
-    if (!fs.existsSync(prevIndex)) {
+    if (
+      !this.previousBuildDir ||
+      !fs.existsSync(path.join(this.previousBuildDir, 'index.html'))
+    ) {
       throw new Error('No previous build snapshot available for rollback.');
     }
 
-    const tempDir = path.join(path.dirname(this.buildDir), `build-rollback-${Date.now()}`);
-    if (fs.existsSync(this.buildDir)) {
-      fs.renameSync(this.buildDir, tempDir);
-    }
-    try {
-      fs.renameSync(this.prevDir, this.buildDir);
-      if (fs.existsSync(tempDir)) {
-        fs.renameSync(tempDir, this.prevDir);
-      }
-    } catch (err) {
-      if (fs.existsSync(tempDir) && !fs.existsSync(this.buildDir)) {
-        fs.renameSync(tempDir, this.buildDir);
-      }
-      throw err;
-    }
+    const oldActive = this.activeBuildDir;
+    this.activeBuildDir = this.previousBuildDir;
+    this.previousBuildDir = oldActive;
 
-    this.appendLogs(`[${new Date().toISOString()}] Rolled back live site to previous build snapshot.`);
-    logEvent('info', 'docusaurus_build_rollback', {buildDir: this.buildDir});
+    this.writeStringSetting('active_build_dir', this.activeBuildDir);
+    this.writeStringSetting('previous_build_dir', this.previousBuildDir);
+
+    this.appendLogs(`[${new Date().toISOString()}] Rolled back live site to previous build slot (0ms switch).`);
+    logEvent('info', 'docusaurus_build_rollback', {activeBuildDir: this.activeBuildDir});
     this.onBuildSwapped?.();
     return this.getStatus();
   }
@@ -216,6 +270,9 @@ export class DocusaurusBuilder {
         : this.readMinifySetting();
     this.pendingMinify = undefined;
 
+    const targetSlot = this.pickTargetSlot();
+    const slotName = path.basename(targetSlot);
+
     this.status.building = true;
     this.status.queued = false;
     this.status.debouncing = false;
@@ -224,13 +281,13 @@ export class DocusaurusBuilder {
     this.status.lastError = null;
     this.buildStartedEpoch = Date.now();
     this.status.logs = [
-      `[${this.status.lastStartedAt}] Starting zero-downtime staged build (${useMinify ? 'minified' : 'fast --no-minify'})...`,
+      `[${this.status.lastStartedAt}] Starting zero-downtime blue-green build into ${slotName} (${useMinify ? 'minified' : 'fast --no-minify'})...`,
     ];
 
-    // Clean any leftover staging directory before building
     try {
-      if (fs.existsSync(this.stagingDir)) {
-        fs.rmSync(this.stagingDir, {recursive: true, force: true});
+      fs.mkdirSync(this.slotsRoot, {recursive: true});
+      if (fs.existsSync(targetSlot)) {
+        fs.rmSync(targetSlot, {recursive: true, force: true});
       }
     } catch {
       // Ignore pre-clean error
@@ -242,7 +299,7 @@ export class DocusaurusBuilder {
       '.bin',
       'docusaurus',
     );
-    const args = ['build', '--out-dir', this.stagingDir];
+    const args = ['build', '--out-dir', targetSlot];
     if (!useMinify) {
       args.push('--no-minify');
     }
@@ -306,15 +363,15 @@ export class DocusaurusBuilder {
 
       if (code === 0) {
         try {
-          this.atomicSwapStagingToLive();
+          this.activateBuiltSlot(targetSlot);
           this.status.lastSuccessAt = new Date().toISOString();
           this.status.lastError = null;
           this.appendLogs(
-            `[${this.status.lastSuccessAt}] Atomic swap complete in ${(durationMs / 1000).toFixed(1)}s (0ms downtime).`,
+            `[${this.status.lastSuccessAt}] Blue-green switch to ${slotName} complete in ${(durationMs / 1000).toFixed(1)}s (0ms downtime).`,
           );
-          logEvent('info', 'docusaurus_build_success', {durationMs, minify: useMinify});
+          logEvent('info', 'docusaurus_build_success', {durationMs, minify: useMinify, slot: slotName});
         } catch (swapErr) {
-          const msg = swapErr instanceof Error ? swapErr.message : 'Atomic build swap failed.';
+          const msg = swapErr instanceof Error ? swapErr.message : 'Blue-green build switch failed.';
           this.status.lastError = msg;
           this.appendLogs(`[ERROR] ${msg}`);
           logEvent('error', 'docusaurus_build_swap_failed', {error: msg});
@@ -327,10 +384,10 @@ export class DocusaurusBuilder {
         this.status.lastError = errMsg;
         this.appendLogs(`[FAILED] Live site untouched. Exit code: ${code}`);
         logEvent('error', 'docusaurus_build_failed', {code, durationMs});
-        // Clean failed staging dir
+        // Clean failed target slot
         try {
-          if (fs.existsSync(this.stagingDir)) {
-            fs.rmSync(this.stagingDir, {recursive: true, force: true});
+          if (fs.existsSync(targetSlot)) {
+            fs.rmSync(targetSlot, {recursive: true, force: true});
           }
         } catch {
           // ignore
