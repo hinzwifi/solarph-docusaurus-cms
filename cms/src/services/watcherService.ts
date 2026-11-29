@@ -482,29 +482,21 @@ export async function pollWatcher(
 
       let targetHtml = bodyText;
       let contextText = '';
-      // Detect 2-step WordPress / blog archive pages (e.g. ZANECO power-rate-update category)
-      const directHrefImgs: string[] = [];
-      const directHrefRe = /href=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi;
-      let dm: RegExpExecArray | null;
-      while ((dm = directHrefRe.exec(bodyText.slice(0, 250_000))) !== null) {
-        if (dm[1]) directHrefImgs.push(dm[1]);
-      }
-
-      if (directHrefImgs.length === 0) {
-        const postLinkMatch =
-          /<h2[^>]*entry-title[^>]*>[\s\S]{0,200}?<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*>([^<]+)<\/a>/i.exec(
-            bodyText.slice(0, 250_000),
-          ) ||
-          /<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]+rel=["']bookmark["'][^>]*>([^<]+)<\/a>/i.exec(
-            bodyText.slice(0, 250_000),
-          );
-        if (postLinkMatch?.[1]) {
-          const postUrl = postLinkMatch[1];
-          const postTitle = postLinkMatch[2] || '';
-          const postBuf = await safeFetchBuffer(postUrl);
-          targetHtml = postBuf.toString('utf-8');
-          contextText = `${postUrl}\n${postTitle}\n`;
-        }
+      // Always check for 2-step WordPress / blog archive pages first (e.g. ZANECO category archive),
+      // so <link rel="icon" href="...png"> in <head> never blocks following the newest post link.
+      const postLinkMatch =
+        /<h2[^>]*entry-title[^>]*>[\s\S]{0,240}?<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*>([^<]+)<\/a>/i.exec(
+          bodyText.slice(0, 250_000),
+        ) ||
+        /<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]+rel=["']bookmark["'][^>]*>([^<]+)<\/a>/i.exec(
+          bodyText.slice(0, 250_000),
+        );
+      if (postLinkMatch?.[1]) {
+        const postUrl = postLinkMatch[1];
+        const postTitle = postLinkMatch[2] || '';
+        const postBuf = await safeFetchBuffer(postUrl);
+        targetHtml = postBuf.toString('utf-8');
+        contextText = `${postUrl}\n${postTitle}\n`;
       }
 
       const imgLinks = collectImageUrls(targetHtml);
@@ -512,15 +504,17 @@ export async function pollWatcher(
         throw new Error('No valid .jpg/.png/.webp image links found on the page (or latest post).');
       }
 
-      // Prefer rate-named uploads, wp-content/uploads, and newest YYYY/MM path
+      // Prefer rate-named uploads, wp-content/uploads, and newest YYYY/MM path (tie-break: keep first main post image)
       const scored = imgLinks.map((u, idx) => {
         const ym = /\/(20\d{2})\/(\d{2})\//.exec(u);
         const wpBoost = u.includes('/wp-content/uploads/') ? 1_000_000 : 0;
-        const rateBoost = /(?:rate|bill|kwh|power|tariff)/i.test(u) ? 500_000 : 0;
-        const score = wpBoost + rateBoost + (ym ? Number(ym[1]) * 100 + Number(ym[2]) : idx);
+        const rateBoost = /(?:power-rate|rate|bill|kwh|tariff)/i.test(u) ? 500_000 : 0;
+        const unbundledPenalty = /unbundled/i.test(u) ? -100_000 : 0;
+        const score =
+          wpBoost + rateBoost + unbundledPenalty + (ym ? Number(ym[1]) * 100 + Number(ym[2]) : 0);
         return {url: u, score, idx};
       });
-      scored.sort((a, b) => b.score - a.score || b.idx - a.idx);
+      scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
       const newestImageUrl = scored[0].url;
 
       if (!forceOcr && newestImageUrl === watcher.last_seen_asset_url) {
