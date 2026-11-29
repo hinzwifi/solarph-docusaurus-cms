@@ -79,6 +79,30 @@ export default function VisualEditor({
   const [frontmatterJson, setFrontmatterJson] = useState(
     post?.frontmatter_json || '{\n  "sidebar_position": 1\n}',
   );
+  const [showPageOptions, setShowPageOptions] = useState(false);
+
+  const parsedFm = useMemo<Record<string, unknown>>(() => {
+    try {
+      return JSON.parse(frontmatterJson || '{}') as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }, [frontmatterJson]);
+
+  function updateFrontmatterField(key: string, value: unknown) {
+    const next: Record<string, unknown> = {...parsedFm};
+    if (
+      value === '' ||
+      value === undefined ||
+      value === null ||
+      (Array.isArray(value) && value.length === 0)
+    ) {
+      delete next[key];
+    } else {
+      next[key] = value;
+    }
+    setFrontmatterJson(JSON.stringify(next, null, 2));
+  }
   const [status, setStatus] = useState<Post['status']>(
     post?.status || (user.role === 'contributor' ? 'draft' : 'published'),
   );
@@ -428,13 +452,19 @@ export default function VisualEditor({
           ? 'pending_approval'
           : status;
 
+      const mergedFm: Record<string, unknown> = {...parsedFm};
+      if (excerpt.trim() && !mergedFm.description) {
+        mergedFm.description = excerpt.trim();
+      }
+      const finalFrontmatterJson = JSON.stringify(mergedFm, null, 2);
+
       const payload = {
         content_type_id: contentTypeId,
         slug: slug.trim(),
         title: title.trim(),
         excerpt: excerpt.trim(),
         body_mdx: latestMarkdown,
-        frontmatter_json: frontmatterJson,
+        frontmatter_json: finalFrontmatterJson,
         status: targetStatus,
         comments_enabled: commentsEnabled,
       };
@@ -1040,17 +1070,101 @@ export default function VisualEditor({
         </div>
       )}
 
-      <div className="panel fieldGroup">
-        <label className="fieldLabel" htmlFor="ed-fm">
-          Docusaurus Frontmatter (JSON)
-        </label>
-        <textarea
-          id="ed-fm"
-          className="textarea"
-          style={{fontFamily: 'var(--font-mono)', minHeight: '76px'}}
-          value={frontmatterJson}
-          onChange={(e) => setFrontmatterJson(e.target.value)}
-        />
+      <div className="panel stack" style={{gap: '0.75rem'}}>
+        <div className="rowBetween">
+          <div style={{fontSize: '0.86rem', color: 'var(--text-muted)'}}>
+            <strong>Page Options</strong> — Sidebar order, label, tags &amp; layout (managed automatically)
+          </div>
+          <button
+            type="button"
+            className="btn btnSm"
+            onClick={() => setShowPageOptions((v) => !v)}
+          >
+            {showPageOptions ? 'Hide Options' : 'Customize Options'}
+          </button>
+        </div>
+
+        {showPageOptions && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: '0.75rem',
+            }}
+          >
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="ed-sb-label">
+                Sidebar Label (optional)
+              </label>
+              <input
+                id="ed-sb-label"
+                className="input"
+                value={typeof parsedFm.sidebar_label === 'string' ? parsedFm.sidebar_label : ''}
+                onChange={(e) => updateFrontmatterField('sidebar_label', e.target.value.trim())}
+                placeholder="Defaults to page title"
+              />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="ed-sb-pos">
+                Sidebar Order
+              </label>
+              <input
+                id="ed-sb-pos"
+                type="number"
+                min={1}
+                className="input"
+                value={typeof parsedFm.sidebar_position === 'number' ? parsedFm.sidebar_position : 1}
+                onChange={(e) =>
+                  updateFrontmatterField(
+                    'sidebar_position',
+                    Math.max(1, Number(e.target.value) || 1),
+                  )
+                }
+              />
+            </div>
+            <div className="fieldGroup">
+              <label className="fieldLabel" htmlFor="ed-tags">
+                Tags (comma-separated)
+              </label>
+              <input
+                id="ed-tags"
+                className="input"
+                value={Array.isArray(parsedFm.tags) ? parsedFm.tags.join(', ') : ''}
+                onChange={(e) =>
+                  updateFrontmatterField(
+                    'tags',
+                    e.target.value
+                      .split(',')
+                      .map((t) => t.trim())
+                      .filter(Boolean),
+                  )
+                }
+                placeholder="guide, setup, faq"
+              />
+            </div>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                fontSize: '0.84rem',
+                paddingTop: '1.1rem',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(parsedFm.hide_table_of_contents)}
+                onChange={(e) =>
+                  updateFrontmatterField(
+                    'hide_table_of_contents',
+                    e.target.checked ? true : undefined,
+                  )
+                }
+              />
+              Hide Table of Contents
+            </label>
+          </div>
+        )}
       </div>
 
       <div className="rowBetween">
