@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -22,9 +23,12 @@ import {createScheduleRoutes} from './routes/scheduleRoutes.js';
 import {applySavedStorageConfig, createServerRoutes} from './routes/serverRoutes.js';
 import {createWatcherRoutes} from './routes/watcherRoutes.js';
 import {purgeExpiredSessions} from './services/auth.js';
+import {LruCache} from './services/cache.js';
 import {DocusaurusBuilder} from './services/docusaurusBuilder.js';
 import {importExistingDocs} from './services/docusaurusSync.js';
+import {logEvent, requestLoggerMiddleware} from './services/logger.js';
 import {AppriseNotifier} from './services/notifier.js';
+import {clearOgImageCache, generateOgImagePng} from './services/ogService.js';
 import {ContentScheduler} from './services/scheduler.js';
 import {StorageService} from './services/storage.js';
 
@@ -37,6 +41,32 @@ export interface CmsAppInstance {
   close: () => void;
 }
 
+function buildSitemapXml(db: DbClient, siteUrl: string): string {
+  const base = siteUrl.replace(/\/+$/, '');
+  const posts = db
+    .prepare(
+      `
+      SELECT slug, updated_at
+      FROM posts
+      WHERE status = 'published'
+      ORDER BY updated_at DESC
+      LIMIT 2000
+    `,
+    )
+    .all() as {slug: string; updated_at: string}[];
+
+  const urls = [
+    `<url><loc>${base}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    ...posts.map((p) => {
+      const clean = p.slug.replace(/^\/+/, '');
+      const lastmod = (p.updated_at || new Date().toISOString()).slice(0, 10);
+      return `<url><loc>${base}/docs/${encodeURI(clean)}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq></url>`;
+    }),
+  ];
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
 export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance {
   const config: AppConfig = {...loadConfig(), ...customConfig};
   const db = initDatabase(config.dbPath);
@@ -44,12 +74,27 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   const storage = new StorageService(config);
   applySavedStorageConfig(db, storage, secretBox);
   const notifier = new AppriseNotifier(db, secretBox);
+
+  // #3 Bounded LRU cache for public read endpoints (purged on write / build swap)
+  const publicCache = new LruCache<{contentType: string; body: string}>(100, 30_000);
+  const invalidatePublicCaches = () => {
+    publicCache.clear();
+    clearOgImageCache();
+  };
+
   const builder = new DocusaurusBuilder(
     config.repoRoot,
     config.nodeEnv !== 'test',
+    {
+      buildDir: config.docusaurusBuildDir,
+      db,
+      notifier,
+      onBuildSwapped: invalidatePublicCaches,
+    },
   );
   const triggerDocsRebuild = () => {
-    builder.triggerRebuild();
+    invalidatePublicCaches();
+    builder.triggerRebuild({debounceMs: 5000});
   };
   const scheduler = new ContentScheduler(
     db,
@@ -70,6 +115,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   app.disable('x-powered-by');
   // #10 Reverse Proxy (cloudflared / Nginx Proxy Manager / Caddy / Traefik)
   app.set('trust proxy', config.trustProxy);
+  app.use(requestLoggerMiddleware);
   app.use(securityHeaders);
   app.use((req, res, next) => {
     const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
@@ -97,24 +143,118 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   app.use(csrfOriginCheck(config.allowedOrigins));
   app.use(attachAuth(db));
 
-  // Health endpoint
+  // #2 Lightweight gzip compression for JSON/text/XML API responses > 1KB
+  app.use((req, res, next) => {
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (!acceptEnc.includes('gzip') || req.method === 'HEAD') {
+      next();
+      return;
+    }
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      const payload = Buffer.from(JSON.stringify(body), 'utf8');
+      if (payload.length < 1024) {
+        return origJson(body);
+      }
+      const compressed = zlib.gzipSync(payload, {level: 6});
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.type('application/json; charset=utf-8');
+      res.setHeader('Content-Length', String(compressed.length));
+      return res.send(compressed);
+    }) as typeof res.json;
+    next();
+  });
+
+  // Invalidate public cache automatically on any authenticated write mutation
+  app.use('/api', (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+      res.on('finish', () => {
+        if (res.statusCode < 400 && !req.path.startsWith('/analytics/track')) {
+          publicCache.clear();
+        }
+      });
+    }
+    next();
+  });
+
+  // #3 Cache public GET /api/public/watchers and /api/public/feed.json in bounded LRU
+  app.use(['/api/public/watchers', '/api/public/feed.json'], (req, res, next) => {
+    if (req.method !== 'GET') {
+      next();
+      return;
+    }
+    const cacheKey = req.originalUrl;
+    const hit = publicCache.get(cacheKey);
+    if (hit) {
+      res.setHeader('X-Cache', 'HIT');
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+      res.type(hit.contentType).send(hit.body);
+      return;
+    }
+    const origSend = res.send.bind(res);
+    res.send = ((chunk: unknown) => {
+      if (res.statusCode === 200 && typeof chunk === 'string') {
+        publicCache.set(cacheKey, {
+          contentType: String(res.getHeader('content-type') || 'application/json'),
+          body: chunk,
+        });
+      }
+      res.setHeader('X-Cache', 'MISS');
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+      return origSend(chunk);
+    }) as typeof res.send;
+    next();
+  });
+
+  // #10 Deep Readiness & Healthcheck endpoint
   app.get('/api/health', (_req, res) => {
-    res.json({
-      status: 'ok',
+    let dbOk = false;
+    try {
+      const row = db.prepare('SELECT 1 as ok').get() as {ok: number} | undefined;
+      dbOk = row?.ok === 1;
+    } catch {
+      dbOk = false;
+    }
+
+    const buildReady = fs.existsSync(path.join(config.docusaurusBuildDir, 'index.html'));
+    let freeDiskMb: number | null = null;
+    try {
+      const statfs = fs.statfsSync(path.dirname(config.dbPath));
+      freeDiskMb = Math.round((statfs.bavail * statfs.bsize) / (1024 * 1024));
+    } catch {
+      freeDiskMb = null;
+    }
+
+    const mem = process.memoryUsage();
+    const buildStatus = builder.getStatus();
+    const ok = dbOk;
+
+    res.status(ok ? 200 : 503).json({
+      status: ok ? 'ok' : 'degraded',
+      dbOk,
+      buildReady,
+      building: buildStatus.building,
+      hasPreviousBuild: buildStatus.hasPreviousBuild,
       storage: storage.getActiveProvider(),
+      freeDiskMb,
+      memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+      uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Docusaurus live rebuild status & manual trigger
+  // Docusaurus live rebuild status, manual trigger, cancel & #1 rollback
   app.get('/api/docusaurus/status', requireAuth, (_req, res) => {
     res.json(builder.getStatus());
   });
   app.post(
     '/api/docusaurus/rebuild',
     requireRoles('admin', 'moderator'),
-    (_req, res) => {
-      res.status(202).json(builder.triggerRebuild());
+    (req, res) => {
+      const minify =
+        typeof req.body?.minify === 'boolean' ? req.body.minify : undefined;
+      res.status(202).json(builder.triggerRebuild({immediate: true, minify}));
     },
   );
   app.post(
@@ -124,6 +264,32 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
       res.json(builder.cancelBuild());
     },
   );
+  app.post(
+    '/api/docusaurus/rollback',
+    requireRoles('admin', 'moderator'),
+    (_req, res) => {
+      try {
+        res.json(builder.rollbackBuild());
+      } catch (err) {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : 'Rollback failed.',
+        });
+      }
+    },
+  );
+
+  // Feature #3: Dynamic Auto-Generated OpenGraph PNG social card
+  app.get('/api/public/og/:slug.png', async (req, res) => {
+    const slug = String(req.params.slug || 'default').slice(0, 140);
+    try {
+      const png = await generateOgImagePng(db, config.repoRoot, slug);
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      res.send(png);
+    } catch {
+      res.status(500).json({error: 'Failed to generate OpenGraph image.'});
+    }
+  });
 
   // API Routes
   app.use('/api', createAuthRoutes(db, config, notifier));
@@ -135,9 +301,56 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   app.use('/api', createServerRoutes(db, storage, config, triggerDocsRebuild, secretBox));
   app.use('/api', createWatcherRoutes(db, storage, notifier));
 
-  // Public RSS Feed (#9)
+  // Public RSS Feed (#9) with LRU cache
   app.get('/rss.xml', (_req, res) => {
-    res.type('application/rss+xml; charset=utf-8').send(buildRssXml(db));
+    const hit = publicCache.get('/rss.xml');
+    if (hit) {
+      res.setHeader('X-Cache', 'HIT');
+      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
+      res.type(hit.contentType).send(hit.body);
+      return;
+    }
+    const xml = buildRssXml(db);
+    publicCache.set('/rss.xml', {contentType: 'application/rss+xml; charset=utf-8', body: xml}, 120_000);
+    res.setHeader('X-Cache', 'MISS');
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
+    res.type('application/rss+xml; charset=utf-8').send(xml);
+  });
+
+  // Feature #3: Dynamic robots.txt & sitemap.xml
+  app.get('/robots.txt', (_req, res) => {
+    const row = db
+      .prepare("SELECT value_json FROM cms_settings WHERE key = 'robots_txt'")
+      .get() as {value_json: string} | undefined;
+    let body = `User-agent: *\nAllow: /\nSitemap: ${config.siteUrl.replace(/\/+$/, '')}/sitemap.xml\n`;
+    if (row?.value_json) {
+      try {
+        body = JSON.parse(row.value_json);
+      } catch {
+        body = row.value_json;
+      }
+    }
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.type('text/plain; charset=utf-8').send(body);
+  });
+
+  app.get('/sitemap.xml', (_req, res, next) => {
+    const staticSitemap = path.join(config.docusaurusBuildDir, 'sitemap.xml');
+    if (fs.existsSync(staticSitemap)) {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.sendFile(staticSitemap);
+      return;
+    }
+    const hit = publicCache.get('/sitemap.xml');
+    if (hit) {
+      res.type(hit.contentType).send(hit.body);
+      return;
+    }
+    const xml = buildSitemapXml(db, config.siteUrl);
+    publicCache.set('/sitemap.xml', {contentType: 'application/xml; charset=utf-8', body: xml}, 120_000);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.type('application/xml; charset=utf-8').send(xml);
+    void next;
   });
 
   // 301 Redirect Manager middleware (#4)
@@ -162,25 +375,49 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     next();
   });
 
-  // Local self-hosted media uploads
+  // Local self-hosted media uploads (#2 long-lived cache)
   fs.mkdirSync(config.uploadsDir, {recursive: true});
-  app.use('/uploads', express.static(config.uploadsDir, {maxAge: '7d'}));
+  app.use(
+    '/uploads',
+    express.static(config.uploadsDir, {
+      maxAge: '7d',
+      etag: true,
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      },
+    }),
+  );
 
   // CMS Admin SPA (/admin)
   if (fs.existsSync(config.cmsWebDistDir)) {
-    app.use('/admin', express.static(config.cmsWebDistDir));
+    app.use('/admin', express.static(config.cmsWebDistDir, {maxAge: '1d'}));
     app.get('/admin/*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(config.cmsWebDistDir, 'index.html'));
     });
   }
 
-  // Serve built Docusaurus site at root (/) with fresh revalidation
+  // #1 & #2 Serve built Docusaurus site at root (/) with tiered immutable/SWR caching
   app.use('/', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
       next();
       return;
     }
-    express.static(config.docusaurusBuildDir, {maxAge: 0})(req, res, next);
+    const isHashedAsset = req.path.startsWith('/assets/');
+    express.static(config.docusaurusBuildDir, {
+      etag: true,
+      maxAge: isHashedAsset ? '365d' : 0,
+      immutable: isHashedAsset,
+      setHeaders: (staticRes, filePath) => {
+        if (isHashedAsset) {
+          staticRes.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (filePath.endsWith('.html')) {
+          staticRes.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
+        } else {
+          staticRes.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+        }
+      },
+    })(req, res, next);
   });
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
@@ -189,6 +426,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     }
     const indexHtml = path.join(config.docusaurusBuildDir, 'index.html');
     if (fs.existsSync(indexHtml)) {
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
       res.sendFile(indexHtml);
       return;
     }
@@ -203,6 +441,8 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   const close = () => {
     builder.stop();
     scheduler.stop();
+    publicCache.clear();
+    clearOgImageCache();
     db.close();
   };
 
@@ -211,24 +451,39 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
 
 // Start HTTP server when invoked directly
 const isDirectRun =
-  process.argv[1] &&
-  path.resolve(process.argv[1]).endsWith(path.join('server.ts')) ||
-  (process.argv[1] && path.resolve(process.argv[1]).endsWith(path.join('server.js')));
+  (process.argv[1] &&
+    path.resolve(process.argv[1]).endsWith(path.join('server.ts'))) ||
+  (process.argv[1] &&
+    path.resolve(process.argv[1]).endsWith(path.join('server.js')));
 
 if (isDirectRun) {
   const instance = createCmsApp();
   const server = instance.app.listen(instance.config.port, '0.0.0.0', () => {
-    console.log(
-      `[Docusaurus CMS] Listening on http://0.0.0.0:${instance.config.port} (Admin UI: /admin)`,
-    );
+    logEvent('info', 'cms_server_started', {
+      port: instance.config.port,
+      adminUi: '/admin',
+      storage: instance.config.storageProvider,
+    });
   });
 
-  const shutdown = () => {
+  // #7 Graceful shutdown with 10s safety force-exit timer
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logEvent('info', 'cms_server_shutdown', {signal});
+    const forceTimer = setTimeout(() => {
+      logEvent('error', 'cms_server_forced_exit', {signal});
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
+
     server.close(() => {
       instance.close();
+      clearTimeout(forceTimer);
       process.exit(0);
     });
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }

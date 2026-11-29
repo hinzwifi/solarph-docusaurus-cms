@@ -5,6 +5,7 @@ import type {DbClient, UserRole} from '../db/database.js';
 import {
   createAuthRateLimiter,
   getClientIp,
+  isHttpsRequest,
   requireAuth,
   requireRoles,
   type AuthedRequest,
@@ -169,7 +170,8 @@ export function createAuthRoutes(
     res.cookie('cms_session', session.token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: config.nodeEnv === 'production',
+      secure: isHttpsRequest(req),
+      path: '/',
       expires: new Date(session.expiresAt),
     });
 
@@ -248,7 +250,8 @@ export function createAuthRoutes(
     res.cookie('cms_session', session.token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: config.nodeEnv === 'production' && req.protocol === 'https',
+      secure: isHttpsRequest(req),
+      path: '/',
       expires: new Date(session.expiresAt),
     });
 

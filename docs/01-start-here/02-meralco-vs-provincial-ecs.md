@@ -1,7 +1,8 @@
 ---
-sidebar_position: 2
+sidebar_position: 3
+title: Meralco vs. Provincial Electric Cooperatives
+comments_enabled: true
 ---
-
 # Meralco vs. Provincial Electric Cooperatives
 
 Your location in the Philippines dramatically changes how solar behaves, how fast it pays for itself, and how easy (or difficult) it is to get permits.

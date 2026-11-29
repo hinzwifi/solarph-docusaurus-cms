@@ -1,4 +1,5 @@
 import {execFile} from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,6 +48,7 @@ const trackSchema = z.object({
   event_type: z.enum(['page_view', 'search', 'comment']).default('page_view'),
   query: z.string().max(120).default(''),
   referrer: z.string().max(250).default(''),
+  results_count: z.number().int().min(0).default(0),
 });
 
 export function createOpsRoutes(
@@ -386,19 +388,32 @@ export function createOpsRoutes(
   );
 
   // --- Analytics ---
-  router.post('/analytics/track', (req, res) => {
+  const trackLimiter = createAuthRateLimiter(
+    120,
+    60 * 1000,
+    'Rate limit exceeded for analytics tracking.',
+  );
+  router.post('/analytics/track', trackLimiter, (req, res) => {
     const parsed = trackSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({error: 'Invalid analytics payload.'});
       return;
     }
     const d = parsed.data;
+    let cleanRef = '';
+    if (d.referrer) {
+      try {
+        cleanRef = new URL(d.referrer).hostname.slice(0, 120);
+      } catch {
+        cleanRef = d.referrer.slice(0, 120);
+      }
+    }
     db.prepare(
       `
-      INSERT INTO analytics_events (post_id, path, event_type, query, referrer)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO analytics_events (post_id, path, event_type, query, referrer, results_count)
+      VALUES (?, ?, ?, ?, ?, ?)
     `,
-    ).run(d.post_id ?? null, d.path, d.event_type, d.query, d.referrer);
+    ).run(d.post_id ?? null, d.path, d.event_type, d.query, cleanRef, d.results_count);
     res.status(202).json({ok: true});
   });
 
@@ -439,7 +454,7 @@ export function createOpsRoutes(
         WHERE event_type = 'page_view'
         GROUP BY day
         ORDER BY day DESC
-        LIMIT 14
+        LIMIT 30
       `,
       )
       .all();
@@ -457,6 +472,19 @@ export function createOpsRoutes(
       )
       .all();
 
+    const topReferrers = db
+      .prepare(
+        `
+        SELECT referrer, COUNT(*) as views
+        FROM analytics_events
+        WHERE event_type = 'page_view' AND referrer != ''
+        GROUP BY referrer
+        ORDER BY views DESC
+        LIMIT 10
+      `,
+      )
+      .all();
+
     const topSearches = db
       .prepare(
         `
@@ -466,6 +494,19 @@ export function createOpsRoutes(
         GROUP BY query
         ORDER BY count DESC
         LIMIT 10
+      `,
+      )
+      .all();
+
+    const zeroResultSearches = db
+      .prepare(
+        `
+        SELECT lower(trim(query)) as query, COUNT(*) as count, MAX(created_at) as last_seen
+        FROM analytics_events
+        WHERE event_type = 'search' AND query != '' AND results_count = 0
+        GROUP BY lower(trim(query))
+        ORDER BY count DESC, last_seen DESC
+        LIMIT 15
       `,
       )
       .all();
@@ -498,7 +539,9 @@ export function createOpsRoutes(
       totals,
       dailyViews: [...dailyViews].reverse(),
       topPaths,
+      topReferrers,
       topSearches,
+      zeroResultSearches,
       feedback: {
         helpfulCount: feedbackTotals?.helpfulCount || 0,
         notHelpfulCount: feedbackTotals?.notHelpfulCount || 0,
@@ -656,15 +699,85 @@ export function createOpsRoutes(
       .readdirSync(backupsDir)
       .filter((f) => f.endsWith('.tar.gz'))
       .map((name) => {
-        const stat = fs.statSync(path.join(backupsDir, name));
+        const full = path.join(backupsDir, name);
+        const stat = fs.statSync(full);
+        let sha256 = '';
+        try {
+          sha256 = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+        } catch {
+          sha256 = '';
+        }
         return {
           filename: name,
           size_bytes: stat.size,
+          sha256,
           created_at: stat.mtime.toISOString(),
         };
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
     res.json({backups: files});
+  });
+
+  // --- SEO & Build Production Settings (Feature #3 & #5) ---
+  router.get('/seo/settings', requireAuth, (_req, res) => {
+    const robotsRow = db
+      .prepare("SELECT value_json FROM cms_settings WHERE key = 'robots_txt'")
+      .get() as {value_json: string} | undefined;
+    const minifyRow = db
+      .prepare("SELECT value_json FROM cms_settings WHERE key = 'build_minify'")
+      .get() as {value_json: string} | undefined;
+
+    let robotsTxt = `User-agent: *\nAllow: /\nSitemap: ${config.siteUrl.replace(/\/+$/, '')}/sitemap.xml\n`;
+    if (robotsRow?.value_json) {
+      try {
+        robotsTxt = JSON.parse(robotsRow.value_json);
+      } catch {
+        robotsTxt = robotsRow.value_json;
+      }
+    }
+    const buildMinify =
+      minifyRow?.value_json === 'true' || minifyRow?.value_json === '"true"';
+
+    res.json({
+      robotsTxt,
+      buildMinify,
+      siteUrl: config.siteUrl,
+    });
+  });
+
+  router.put('/seo/settings', requireRoles('admin'), (req: AuthedRequest, res) => {
+    const robotsTxt =
+      typeof req.body?.robotsTxt === 'string' ? req.body.robotsTxt.slice(0, 4000) : null;
+    const buildMinify =
+      typeof req.body?.buildMinify === 'boolean' ? req.body.buildMinify : null;
+
+    if (robotsTxt !== null) {
+      db.prepare(
+        `
+        INSERT INTO cms_settings (key, value_json, updated_at)
+        VALUES ('robots_txt', ?, datetime('now'))
+        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = datetime('now')
+      `,
+      ).run(JSON.stringify(robotsTxt));
+    }
+    if (buildMinify !== null) {
+      db.prepare(
+        `
+        INSERT INTO cms_settings (key, value_json, updated_at)
+        VALUES ('build_minify', ?, datetime('now'))
+        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = datetime('now')
+      `,
+      ).run(JSON.stringify(buildMinify));
+    }
+    recordAudit(
+      db,
+      req.user,
+      'seo.update',
+      'settings',
+      'seo',
+      'Updated robots.txt / production build settings',
+    );
+    res.json({ok: true});
   });
 
   router.post('/backups/create', requireRoles('admin'), async (req: AuthedRequest, res) => {

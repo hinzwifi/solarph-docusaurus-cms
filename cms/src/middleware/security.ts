@@ -113,9 +113,18 @@ export function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
+export function isHttpsRequest(req: Request): boolean {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return req.secure || forwardedProto === 'https';
+}
+
 export function createAuthRateLimiter(
   maxAttempts = 5,
   windowMs = 15 * 60 * 1000,
+  errorMessage = 'Too many attempts. Please wait and try again.',
 ) {
   const buckets = new Map<string, RateBucket>();
 
@@ -147,7 +156,7 @@ export function createAuthRateLimiter(
       const retryAfter = Math.ceil((existing.resetAt - now) / 1000);
       res.setHeader('Retry-After', String(retryAfter));
       res.status(429).json({
-        error: 'Too many login attempts. Please wait and try again.',
+        error: errorMessage,
         retryAfterSeconds: retryAfter,
       });
       return;

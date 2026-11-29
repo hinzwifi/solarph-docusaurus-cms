@@ -3,11 +3,13 @@ import {z} from 'zod';
 import type {AppConfig} from '../config.js';
 import type {DbClient} from '../db/database.js';
 import {
+  createAuthRateLimiter,
   hasContentPermission,
   requireAuth,
   requireRoles,
   type AuthedRequest,
 } from '../middleware/security.js';
+import {validateMdxContent} from '../services/mdxValidator.js';
 import {
   removePostFromDocusaurus,
   syncCategoryJson,
@@ -937,8 +939,19 @@ export function createContentRoutes(
     res.json({ok: true});
   });
 
+  // --- Pre-Build MDX Syntax Validator (#8) ---
+  router.post('/posts/validate-mdx', requireAuth, (req, res) => {
+    const bodyMdx = typeof req.body?.body_mdx === 'string' ? req.body.body_mdx : '';
+    res.json(validateMdxContent(bodyMdx));
+  });
+
   // --- Fast Full-Text & Faceted Search (SQLite FTS5) ---
-  router.get('/search', (req: AuthedRequest, res) => {
+  const searchLimiter = createAuthRateLimiter(
+    60,
+    60 * 1000,
+    'Too many search requests. Please wait a moment.',
+  );
+  router.get('/search', searchLimiter, (req: AuthedRequest, res) => {
     const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const contentType =
       typeof req.query.content_type === 'string' ? req.query.content_type : '';
@@ -949,12 +962,6 @@ export function createContentRoutes(
         : req.query.comments_enabled === 'false'
           ? 0
           : null;
-
-    if (rawQuery) {
-      db.prepare(
-        "INSERT INTO analytics_events (path, event_type, query) VALUES ('/search', 'search', ?)",
-      ).run(rawQuery.slice(0, 120));
-    }
 
     const filters: string[] = [];
     const params: (string | number)[] = [];
@@ -1017,6 +1024,12 @@ export function createContentRoutes(
         `,
         )
         .all(...params);
+    }
+
+    if (rawQuery) {
+      db.prepare(
+        "INSERT INTO analytics_events (path, event_type, query, results_count) VALUES ('/search', 'search', ?, ?)",
+      ).run(rawQuery.slice(0, 120), results.length);
     }
 
     // Facet counts for instant faceted filtering

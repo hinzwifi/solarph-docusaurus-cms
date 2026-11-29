@@ -13,6 +13,7 @@ export type StorageProviderType = 'local' | 's3' | 'r2';
 export interface AppConfig {
   port: number;
   nodeEnv: string;
+  siteUrl: string;
   repoRoot: string;
   docsDir: string;
   docusaurusBuildDir: string;
@@ -53,6 +54,7 @@ export function loadConfig(): AppConfig {
   return {
     port: Number(process.env.CMS_PORT || process.env.PORT || 4000),
     nodeEnv: process.env.NODE_ENV || 'development',
+    siteUrl: (process.env.SITE_URL || 'http://localhost:4000').replace(/\/+$/, ''),
     repoRoot: REPO_ROOT,
     docsDir: path.resolve(REPO_ROOT, process.env.DOCS_DIR || 'docs'),
     docusaurusBuildDir: path.resolve(

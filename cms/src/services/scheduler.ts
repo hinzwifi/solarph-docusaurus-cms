@@ -221,7 +221,23 @@ export class ContentScheduler {
     if (fs.existsSync(archivePath)) return;
     fs.mkdirSync(backupsDir, {recursive: true});
 
-    const args = ['-czf', archivePath, '-C', path.dirname(this.dbPath), path.basename(this.dbPath)];
+    // #9 Safe online SQLite snapshot via VACUUM INTO (prevents WAL corruption)
+    const snapshotDbPath = path.join(backupsDir, `.snapshot-${today}.db`);
+    try {
+      if (fs.existsSync(snapshotDbPath)) fs.unlinkSync(snapshotDbPath);
+      const escapedSnap = snapshotDbPath.replace(/'/g, "''");
+      this.db.exec(`VACUUM INTO '${escapedSnap}'`);
+    } catch {
+      // Fallback to checkpoint + live DB file if VACUUM INTO fails
+      this.db.checkpoint();
+    }
+
+    const dbSourceDir = fs.existsSync(snapshotDbPath) ? backupsDir : path.dirname(this.dbPath);
+    const dbSourceFile = fs.existsSync(snapshotDbPath)
+      ? path.basename(snapshotDbPath)
+      : path.basename(this.dbPath);
+
+    const args = ['-czf', archivePath, '-C', dbSourceDir, dbSourceFile];
     if (fs.existsSync(this.docsDir)) {
       args.push('-C', path.dirname(this.docsDir), path.basename(this.docsDir));
     }
@@ -231,7 +247,15 @@ export class ContentScheduler {
     }
 
     execFile('tar', args, (err) => {
+      try {
+        if (fs.existsSync(snapshotDbPath)) fs.unlinkSync(snapshotDbPath);
+      } catch {
+        // ignore temp cleanup error
+      }
       if (err) return;
+      // #6 Periodic SQLite WAL optimize/checkpoint
+      this.db.checkpoint();
+
       // #2 Optional Offsite S3/R2 Backup Sync
       const s3Setting = this.db
         .prepare("SELECT value_json FROM cms_settings WHERE key = 'auto_backup_s3'")
@@ -242,14 +266,29 @@ export class ContentScheduler {
       ) {
         void this.storage.uploadBackupArchive(archivePath, filename).catch(() => {});
       }
+      // #9 Retention policy: keep 7 daily + 4 weekly (Sundays)
       try {
         const autoFiles = fs
           .readdirSync(backupsDir)
           .filter((f) => f.startsWith('auto-backup-') && f.endsWith('.tar.gz'))
           .sort()
           .reverse();
-        for (const old of autoFiles.slice(7)) {
-          fs.unlinkSync(path.join(backupsDir, old));
+        const keep = new Set<string>(autoFiles.slice(0, 7));
+        let weeklyKept = 0;
+        for (const f of autoFiles.slice(7)) {
+          const m = f.match(/auto-backup-(\d{4}-\d{2}-\d{2})\.tar\.gz$/);
+          if (m && weeklyKept < 4) {
+            const d = new Date(`${m[1]}T00:00:00Z`);
+            if (d.getUTCDay() === 0) {
+              keep.add(f);
+              weeklyKept += 1;
+            }
+          }
+        }
+        for (const f of autoFiles) {
+          if (!keep.has(f)) {
+            fs.unlinkSync(path.join(backupsDir, f));
+          }
         }
       } catch {
         // Ignore prune errors

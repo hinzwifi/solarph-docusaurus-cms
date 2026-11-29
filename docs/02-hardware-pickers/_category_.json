@@ -1,8 +1,8 @@
 {
-  "label": "2. Hardware Pickers",
-  "position": 3,
+  "label": "Hardware Pickers",
+  "position": 4,
   "link": {
     "type": "generated-index",
-    "description": "Vendor-neutral comparisons of inverters, LiFePO4 batteries, and Tier-1 solar panels used in the Philippines."
+    "description": "Inverters, LiFePO4 batteries, and Tier-1 panels"
   }
 }

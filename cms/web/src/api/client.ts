@@ -286,6 +286,7 @@ export interface AuditLogItem {
 export interface BackupItem {
   filename: string;
   size_bytes: number;
+  sha256?: string;
   created_at: string;
 }
 
@@ -303,7 +304,9 @@ export interface AnalyticsSummary {
   };
   dailyViews: {day: string; count: number}[];
   topPaths: {path: string; views: number}[];
+  topReferrers?: {referrer: string; views: number}[];
   topSearches: {query: string; count: number}[];
+  zeroResultSearches?: {query: string; count: number; last_seen: string}[];
   feedback?: {
     helpfulCount: number;
     notHelpfulCount: number;
@@ -546,20 +549,50 @@ export const api = {
       method: 'POST',
     }),
 
-  // Docusaurus live rebuild
+  // Docusaurus live rebuild & rollback
   docusaurusStatus: () =>
     request<{
       building: boolean;
       queued: boolean;
+      debouncing?: boolean;
+      minify?: boolean;
+      hasPreviousBuild?: boolean;
       lastStartedAt: string | null;
       lastSuccessAt: string | null;
+      lastDurationMs?: number | null;
       lastError: string | null;
       logs?: string[];
     }>('/docusaurus/status'),
-  rebuildDocusaurus: () =>
-    request<{building: boolean}>('/docusaurus/rebuild', {method: 'POST'}),
+  rebuildDocusaurus: (minify?: boolean) =>
+    request<{building: boolean}>('/docusaurus/rebuild', {
+      method: 'POST',
+      body: JSON.stringify(typeof minify === 'boolean' ? {minify} : {}),
+    }),
   cancelDocusaurusBuild: () =>
     request<{building: boolean}>('/docusaurus/cancel', {method: 'POST'}),
+  rollbackDocusaurusBuild: () =>
+    request<{building: boolean; hasPreviousBuild?: boolean}>('/docusaurus/rollback', {
+      method: 'POST',
+    }),
+  validateMdx: (body_mdx: string) =>
+    request<{
+      valid: boolean;
+      issues: {line: number; severity: 'error' | 'warning'; message: string}[];
+    }>('/posts/validate-mdx', {
+      method: 'POST',
+      body: JSON.stringify({body_mdx}),
+    }),
+  getSeoSettings: () =>
+    request<{robotsTxt: string; buildMinify: boolean; siteUrl: string}>('/seo/settings'),
+  saveSeoSettings: (payload: {robotsTxt?: string; buildMinify?: boolean}) =>
+    request<{ok: boolean}>('/seo/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  getScheduleCalendar: (month: string) =>
+    request<{month: string; events: ScheduleItem[]}>(
+      `/schedules/calendar?month=${encodeURIComponent(month)}`,
+    ),
 
   // Extra Power Features (#2-#20)
   createPreviewToken: (postId: number) =>

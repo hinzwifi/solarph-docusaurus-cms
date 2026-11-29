@@ -166,6 +166,12 @@ export function syncPostToDocusaurus(
   }
 
   frontmatter.title = frontmatter.title || post.title;
+  if (!frontmatter.description && post.excerpt) {
+    frontmatter.description = post.excerpt;
+  }
+  if (!frontmatter.image) {
+    frontmatter.image = `/api/public/og/${encodeURIComponent(post.slug)}.png`;
+  }
   frontmatter.comments_enabled = Boolean(post.comments_enabled);
 
   const fileContent = matter.stringify(`${post.body_mdx.trim()}\n`, frontmatter);

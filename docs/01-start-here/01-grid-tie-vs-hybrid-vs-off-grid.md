@@ -1,18 +1,15 @@
 ---
-sidebar_position: 1
+sidebar_position: 2
+title: Grid-Tie vs. Hybrid vs. Off-Grid
+comments_enabled: true
 ---
-
 # Grid-Tie vs. Hybrid vs. Off-Grid
 
 Choosing the right architecture is the single most important decision in your solar journey. Each setup solves a different problem—and carries a very different price tag.
 
 ## TL;DR: Who Should Pick What
 
-| Architecture | Battery Included? | Works During Brownouts? | Best For | Typical 2026 PH Turnkey Cost (5–8 kWp) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Grid-Tie (On-Grid)** | No | **No** (shuts down for safety) | High daytime usage (WFH, home office, daytime AC), stable grid, net-metering ready | **₱180,000 – ₱320,000** |
-| **Hybrid** | Yes (LiFePO4) | **Yes** (seamless backup) | Most PH homes: night AC usage, frequent brownouts, or avoiding net-metering delays | **₱270,000 – ₱480,000** |
-| **Off-Grid** | Yes (Large bank) | **Yes** (100% independent) | Remote farms, islands, or lots without utility lines | **₱350,000 – ₱750,000+** |
+ArchitectureBattery Included?Works During Brownouts?Best ForTypical 2026 PH Turnkey Cost (5–8 kWp)**Grid-Tie (On-Grid**)No**No** (shuts down for safety)High daytime usage (WFH, home office, daytime AC), stable grid, net-metering ready₱**180,000 – ₱320,000Hybrid**Yes (LiFePO4)**Yes** (seamless backup)Most PH homes: night AC usage, frequent brownouts, or avoiding net-metering delays₱**270,000 – ₱480,000Off-Grid**Yes (Large bank)**Yes** (100% independent)Remote farms, islands, or lots without utility lines₱**350,000 – ₱750,000+**
 
 ## 1. Grid-Tie (On-Grid) Systems
 

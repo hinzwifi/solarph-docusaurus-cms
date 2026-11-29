@@ -108,6 +108,7 @@ export default function App() {
   const [pendingCount, setPendingCount] = useState(0);
   const [dragItem, setDragItem] = useState<{ctSlug: string; idx: number} | null>(null);
   const [docsBuilding, setDocsBuilding] = useState(false);
+  const [docsHasPrevBuild, setDocsHasPrevBuild] = useState(false);
   const [docsBuildError, setDocsBuildError] = useState<string | null>(null);
   const [docsLogs, setDocsLogs] = useState<string[]>([]);
   const [showBuildLogs, setShowBuildLogs] = useState(false);
@@ -124,6 +125,7 @@ export default function App() {
         const st = await api.docusaurusStatus();
         if (!active) return;
         setDocsBuilding(st.building);
+        setDocsHasPrevBuild(Boolean(st.hasPreviousBuild));
         setDocsBuildError(st.lastError);
         setDocsLogs(st.logs || []);
         timer = window.setTimeout(poll, st.building ? 2000 : 12000);
@@ -651,6 +653,20 @@ export default function App() {
                 >
                   Rebuild Docs
                 </button>
+                {docsHasPrevBuild && !docsBuilding && (
+                  <button
+                    type="button"
+                    className="btn btnSm"
+                    title="Atomically rollback live docs to the previous build snapshot"
+                    onClick={async () => {
+                      if (!window.confirm('Rollback live docs to the previous build snapshot?')) return;
+                      await api.rollbackDocusaurusBuild();
+                      setShowBuildLogs(true);
+                    }}
+                  >
+                    Rollback
+                  </button>
+                )}
               </>
             )}
             <a href="/" className="btn btnSm" target="_blank" rel="noreferrer">

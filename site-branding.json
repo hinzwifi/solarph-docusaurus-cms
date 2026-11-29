@@ -1,19 +1,18 @@
 {
-  "title": "SolarPH Handbook",
+  "title": "SolarPH Guide",
   "tagline": "A practical, beginner-friendly guide to home solar in the Philippines",
-  "navbarTitle": "SolarPH Handbook",
-  "logoUrl": "img/logo.svg",
-  "footerCopyright": "Copyright © 2026 SolarPH Handbook. Built with Docusaurus.",
-  "primaryColor": "#2e8555",
-  "defaultColorMode": "light",
-  "announcementEnabled": false,
-  "announcementText": "",
-  "announcementBg": "#2e8555",
-  "announcementTextColor": "#ffffff",
-  "heroPrimaryBtnLabel": "Read the Handbook",
+  "navbarTitle": "SolarPH Guide",
+  "logoUrl": "/uploads/2026-11/fw12-wallpaper-black-f4695e46.webp",
+  "footerCopyright": "Made with love by u/hinzwifi. Anyone can contribute. ",
+  "primaryColor": "#f5c211",
+  "heroTitle": "",
+  "heroSubtitle": "",
+  "heroPrimaryBtnLabel": "Read the Guies",
   "heroPrimaryBtnTo": "/docs/intro",
   "heroSecondaryBtnLabel": "Try Sizing Calculator",
   "heroSecondaryBtnTo": "/docs/start-here/sizing-your-system",
+  "announcementEnabled": false,
+  "announcementText": "",
   "featureCards": [
     {
       "title": "1. Start & Size Right",
@@ -27,5 +26,27 @@
       "title": "3. Permits, Costs & Safety",
       "description": "2026 Philippine peso benchmarks, contractor vetting, PEC safety checklists, net-metering timelines, grounding, SPDs, and BMS configuration."
     }
-  ]
+  ],
+  "quickLinks": [],
+  "homepageSections": [
+    {
+      "id": "hero",
+      "enabled": true
+    },
+    {
+      "id": "features",
+      "enabled": true
+    },
+    {
+      "id": "latestDocs",
+      "enabled": true
+    },
+    {
+      "id": "quickLinks",
+      "enabled": false
+    }
+  ],
+  "defaultColorMode": "dark",
+  "announcementBg": "#2e8555",
+  "announcementTextColor": "#ffffff"
 }

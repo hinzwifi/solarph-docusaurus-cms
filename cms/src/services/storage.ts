@@ -36,6 +36,60 @@ export function isAllowedMimeType(mime: string): boolean {
   return ALLOWED_MIME_TYPES.has(mime.toLowerCase());
 }
 
+/**
+ * #12 Magic-byte file signature check to block spoofed MIME headers.
+ */
+export function verifyFileSignature(buffer: Buffer, mime: string): boolean {
+  const m = mime.toLowerCase();
+  if (buffer.length < 4) {
+    return m === 'text/plain' || m === 'text/markdown';
+  }
+  if (m === 'image/png') {
+    return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  }
+  if (m === 'image/jpeg' || m === 'image/jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (m === 'image/gif') {
+    const hdr = buffer.subarray(0, 6).toString('ascii');
+    return hdr === 'GIF87a' || hdr === 'GIF89a';
+  }
+  if (m === 'image/webp') {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  if (m === 'application/pdf') {
+    return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  }
+  if (m === 'video/mp4') {
+    return buffer.length >= 8 && buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+  }
+  if (m === 'image/svg+xml') {
+    const head = buffer.subarray(0, 512).toString('utf8').trimStart();
+    return head.includes('<svg') || head.startsWith('<?xml');
+  }
+  if (m === 'text/plain' || m === 'text/markdown') {
+    // Reject binary NUL bytes in text files
+    return !buffer.subarray(0, Math.min(buffer.length, 4096)).includes(0x00);
+  }
+  return false;
+}
+
+/**
+ * #12 Strip active scripts, foreignObject, inline event handlers, and javascript: URIs from SVG uploads.
+ */
+export function sanitizeSvgBuffer(buffer: Buffer): Buffer {
+  let svg = buffer.toString('utf8');
+  svg = svg.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  svg = svg.replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject>/gi, '');
+  svg = svg.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  svg = svg.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
+  return Buffer.from(svg, 'utf8');
+}
+
 function sanitizeFilename(originalName: string): string {
   const ext = path.extname(originalName).toLowerCase().replace(/[^a-z0-9.]/g, '');
   const base = path
@@ -247,8 +301,13 @@ export class StorageService {
     mimeType: string,
     providerOverride?: StorageProviderType,
   ): Promise<UploadedObject> {
+    if (!verifyFileSignature(buffer, mimeType)) {
+      throw new Error(`File signature does not match declared type (${mimeType}).`);
+    }
+
     const provider = providerOverride || this.config.storageProvider;
-    let finalBuffer = buffer;
+    let finalBuffer =
+      mimeType.toLowerCase() === 'image/svg+xml' ? sanitizeSvgBuffer(buffer) : buffer;
     let finalMime = mimeType;
     let finalName = originalName;
 

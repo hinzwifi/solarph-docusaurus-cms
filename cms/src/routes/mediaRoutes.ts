@@ -123,9 +123,9 @@ export function createMediaRoutes(
         }
         res.status(201).json({media: uploaded});
       } catch (err) {
-        res.status(500).json({
-          error: err instanceof Error ? err.message : 'Media upload failed.',
-        });
+        const msg = err instanceof Error ? err.message : 'Media upload failed.';
+        const status = msg.includes('File signature') ? 400 : 500;
+        res.status(status).json({error: msg});
       }
     },
   );

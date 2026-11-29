@@ -563,7 +563,65 @@ async function runTests() {
     assert.equal(reqList.status, 200);
     assert.ok(reqList.body.requests.length >= 1);
 
-    console.log('ALL 15 WHITELABEL CMS, WATCHERS, OCR, 2FA, PASSKEY, S3, GIT, AI, PROXY & SECURITY TESTS PASSED!');
+    // 16. Production Upgrades & Features #1, #2, #3
+    // Deep /api/health readiness check
+    const deepHealth = await apiFetch('/health');
+    assert.equal(deepHealth.status, 200);
+    assert.equal(deepHealth.body.dbOk, true);
+    assert.equal(typeof deepHealth.body.memoryRssMb, 'number');
+
+    // Pre-build MDX syntax validator (#8)
+    const badMdx = await apiFetch(
+      '/posts/validate-mdx',
+      {method: 'POST', body: JSON.stringify({body_mdx: '<!-- broken -->\n<LiveCounter id="x">'})},
+      adminToken,
+    );
+    assert.equal(badMdx.status, 200);
+    assert.equal(badMdx.body.valid, false);
+    assert.ok(badMdx.body.issues.length >= 2);
+
+    const goodMdx = await apiFetch(
+      '/posts/validate-mdx',
+      {method: 'POST', body: JSON.stringify({body_mdx: '# Clean Guide\n\n<LiveCounter id="iligan-light" compact />'})},
+      adminToken,
+    );
+    assert.equal(goodMdx.status, 200);
+    assert.equal(goodMdx.body.valid, true);
+
+    // Zero-Result Search Tracker (Feature #2)
+    const emptySearch = await apiFetch('/search?q=nonexistent_topic_xyz999');
+    assert.equal(emptySearch.status, 200);
+    assert.equal(emptySearch.body.total, 0);
+    const analyticsAfter = await apiFetch('/analytics/summary', {}, adminToken);
+    assert.equal(analyticsAfter.status, 200);
+    assert.ok(
+      analyticsAfter.body.zeroResultSearches.some(
+        (z: {query: string}) => z.query === 'nonexistent_topic_xyz999',
+      ),
+    );
+
+    // Auto-Generated OpenGraph PNG Social Card + robots.txt + sitemap.xml (Feature #3)
+    const ogRes = await fetch(`http://127.0.0.1:${port}/api/public/og/solar-battery-tips.png`);
+    assert.equal(ogRes.status, 200);
+    assert.equal(ogRes.headers.get('content-type'), 'image/png');
+    const ogBuf = Buffer.from(await ogRes.arrayBuffer());
+    assert.equal(ogBuf[0], 0x89);
+    assert.equal(ogBuf[1], 0x50);
+
+    const robotsRes = await fetch(`http://127.0.0.1:${port}/robots.txt`);
+    assert.equal(robotsRes.status, 200);
+    assert.ok((await robotsRes.text()).includes('Sitemap:'));
+
+    const sitemapRes = await fetch(`http://127.0.0.1:${port}/sitemap.xml`);
+    assert.equal(sitemapRes.status, 200);
+    assert.ok((await sitemapRes.text()).includes('<urlset'));
+
+    // Schedule calendar endpoint (Feature #1)
+    const calRes = await apiFetch('/schedules/calendar', {}, adminToken);
+    assert.equal(calRes.status, 200);
+    assert.ok(Array.isArray(calRes.body.events));
+
+    console.log('ALL 16 PRODUCTION + CMS + WATCHERS + SEO + ANALYTICS + SECURITY TESTS PASSED!');
   } finally {
     server.close();
     instance.close();

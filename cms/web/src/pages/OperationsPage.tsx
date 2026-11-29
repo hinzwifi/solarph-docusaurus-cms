@@ -70,6 +70,9 @@ export default function OperationsPage({
   const [autoBackupEnabled, setAutoBackupEnabled] = useState(false);
   const [autoBackupS3, setAutoBackupS3] = useState(false);
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [robotsTxt, setRobotsTxt] = useState('');
+  const [buildMinify, setBuildMinify] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [settingsTab, setSettingsTab] = useState<
     'branding' | 'types' | 'storage' | 'security' | 'integrations'
   >(user.role === 'admin' ? 'branding' : 'security');
@@ -144,8 +147,15 @@ export default function OperationsPage({
           setSpamKeywords(setRes.settings.comment_spam_keywords);
         }
       } else {
-        const res = await api.getSettings();
+        const [res, seoRes] = await Promise.all([
+          api.getSettings(),
+          api.getSeoSettings().catch(() => null),
+        ]);
         setStorageInfo(res.storage);
+        if (seoRes) {
+          setRobotsTxt(seoRes.robotsTxt);
+          setBuildMinify(seoRes.buildMinify);
+        }
         setAutoBackupEnabled(
           res.settings.auto_backup_enabled === true ||
             res.settings.auto_backup_enabled === 'true',
@@ -310,10 +320,128 @@ export default function OperationsPage({
   }, [posts, comments]);
 
   if (section === 'schedules') {
+    const [calYear, calMon] = calendarMonth.split('-').map(Number);
+    const daysInMonth = new Date(calYear, calMon, 0).getDate();
+    const firstWeekday = new Date(calYear, calMon - 1, 1).getDay();
+    const eventsByDay = new Map<number, ScheduleItem[]>();
+    for (const s of schedules) {
+      const targetIso = s.next_run_at || s.run_at || '';
+      if (targetIso.startsWith(calendarMonth)) {
+        const dayNum = Number(targetIso.slice(8, 10));
+        if (dayNum >= 1 && dayNum <= 31) {
+          eventsByDay.set(dayNum, [...(eventsByDay.get(dayNum) || []), s]);
+        }
+      }
+    }
+    const shiftCalendarMonth = (delta: number) => {
+      const d = new Date(calYear, calMon - 1 + delta, 1);
+      setCalendarMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    };
+
     return (
       <div className="stack">
         {error && <div className="alertError">{error}</div>}
         {message && <div className="alertSuccess">{message}</div>}
+
+        {/* Feature #1: Visual Content Calendar */}
+        <div className="panel stack" style={{gap: '0.65rem'}}>
+          <div className="rowBetween">
+            <div className="toolbar">
+              <CalendarClock size={16} />
+              <strong>Content Calendar — {calendarMonth}</strong>
+            </div>
+            <div className="toolbar">
+              <button type="button" className="btn btnSm" onClick={() => shiftCalendarMonth(-1)}>
+                Prev
+              </button>
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={() => setCalendarMonth(new Date().toISOString().slice(0, 7))}
+              >
+                Today
+              </button>
+              <button type="button" className="btn btnSm" onClick={() => shiftCalendarMonth(1)}>
+                Next
+              </button>
+            </div>
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+              gap: '0.35rem',
+            }}
+          >
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dow) => (
+              <div
+                key={dow}
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  textAlign: 'center',
+                  paddingBottom: '0.2rem',
+                }}
+              >
+                {dow}
+              </div>
+            ))}
+            {Array.from({length: firstWeekday}).map((_, idx) => (
+              <div key={`pad-${idx}`} />
+            ))}
+            {Array.from({length: daysInMonth}).map((_, idx) => {
+              const dayNum = idx + 1;
+              const dayEvents = eventsByDay.get(dayNum) || [];
+              return (
+                <div
+                  key={dayNum}
+                  style={{
+                    minHeight: 62,
+                    border: '1px solid var(--border)',
+                    borderRadius: 8,
+                    padding: '0.3rem',
+                    background: dayEvents.length > 0 ? 'var(--bg-muted)' : 'transparent',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.2rem',
+                  }}
+                >
+                  <span className="num" style={{fontSize: '0.72rem', fontWeight: 700}}>
+                    {dayNum}
+                  </span>
+                  {dayEvents.slice(0, 2).map((ev) => (
+                    <span
+                      key={ev.id}
+                      title={`${ev.action.toUpperCase()}: ${ev.post_title || ev.post_id}`}
+                      style={{
+                        fontSize: '0.66rem',
+                        padding: '0.1rem 0.28rem',
+                        borderRadius: 4,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        background:
+                          ev.action === 'publish'
+                            ? 'rgba(22, 163, 74, 0.16)'
+                            : 'rgba(217, 119, 6, 0.18)',
+                        color: ev.action === 'publish' ? '#15803d' : '#b45309',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {ev.action === 'publish' ? 'Pub' : 'Unpub'}: {ev.post_title || `#${ev.post_id}`}
+                    </span>
+                  ))}
+                  {dayEvents.length > 2 && (
+                    <span style={{fontSize: '0.65rem', color: 'var(--text-muted)'}}>
+                      +{dayEvents.length - 2} more
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {user.role !== 'contributor' && (
           <form className="panel stack" onSubmit={(e) => void handleCreateSchedule(e)}>
@@ -584,7 +712,7 @@ export default function OperationsPage({
             </div>
 
             <div className="panel stack">
-              <strong>Daily Page Views (Last 14 Days)</strong>
+              <strong>Daily Page Views (Last 30 Days · Privacy-First / Zero Cookies)</strong>
               {analytics.dailyViews.length === 0 ? (
                 <p style={{margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem'}}>
                   No page views recorded yet.
@@ -654,6 +782,41 @@ export default function OperationsPage({
                     <div key={q.query} className="rowBetween" style={{fontSize: '0.86rem'}}>
                       <span>{q.query}</span>
                       <strong className="num">{q.count}</strong>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="panel stack">
+                <strong>Top External Referrers</strong>
+                {!analytics.topReferrers || analytics.topReferrers.length === 0 ? (
+                  <span style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>
+                    No external referrers recorded yet.
+                  </span>
+                ) : (
+                  analytics.topReferrers.map((r) => (
+                    <div key={r.referrer} className="rowBetween" style={{fontSize: '0.86rem'}}>
+                      <span>{r.referrer}</span>
+                      <strong className="num">{r.views}</strong>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="panel stack">
+                <strong>Zero-Result Searches (Missing Guides)</strong>
+                <span style={{color: 'var(--text-muted)', fontSize: '0.76rem'}}>
+                  Topics readers searched for that returned 0 results — great ideas for new guides.
+                </span>
+                {!analytics.zeroResultSearches || analytics.zeroResultSearches.length === 0 ? (
+                  <span style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>
+                    All reader searches matched existing guides!
+                  </span>
+                ) : (
+                  analytics.zeroResultSearches.map((z) => (
+                    <div key={z.query} className="rowBetween" style={{fontSize: '0.86rem'}}>
+                      <span>
+                        <code>{z.query}</code>
+                      </span>
+                      <span className="badge badgePending num">{z.count}x</span>
                     </div>
                   ))
                 )}
@@ -1675,7 +1838,17 @@ export default function OperationsPage({
                   className="rowBetween"
                   style={{fontSize: '0.84rem', padding: '0.4rem 0.6rem', background: 'var(--surface-subtle)', borderRadius: '6px'}}
                 >
-                  <span><code>{b.filename}</code> ({Math.max(1, Math.round(b.size_bytes / 1024))} KB)</span>
+                  <span>
+                    <code>{b.filename}</code> ({Math.max(1, Math.round(b.size_bytes / 1024))} KB)
+                    {b.sha256 && (
+                      <span
+                        title={`SHA-256: ${b.sha256}`}
+                        style={{marginLeft: 8, fontSize: '0.72rem', color: 'var(--text-muted)'}}
+                      >
+                        sha256:{b.sha256.slice(0, 12)}
+                      </span>
+                    )}
+                  </span>
                   <div className="toolbar">
                     <button
                       type="button"
@@ -1849,6 +2022,63 @@ export default function OperationsPage({
 
       {settingsTab === 'integrations' && (
         <>
+          {user.role === 'admin' && (
+            <div className="panel stack" style={{gap: '0.75rem'}}>
+              <div className="rowBetween">
+                <div>
+                  <strong>Production Build &amp; SEO (robots.txt + Minification)</strong>
+                  <div style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
+                    Control crawler rules at <code>/robots.txt</code>, dynamic <code>/sitemap.xml</code>, and minified production builds.
+                  </div>
+                </div>
+                <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', fontWeight: 600}}>
+                  <input
+                    type="checkbox"
+                    checked={buildMinify}
+                    onChange={(e) => setBuildMinify(e.target.checked)}
+                  />
+                  Minify Production Bundles (smaller JS/CSS, slower build)
+                </label>
+              </div>
+              <div className="fieldGroup">
+                <label className="fieldLabel" htmlFor="seo-robots">
+                  robots.txt
+                </label>
+                <textarea
+                  id="seo-robots"
+                  className="input"
+                  rows={4}
+                  style={{fontFamily: 'monospace', fontSize: '0.82rem'}}
+                  value={robotsTxt}
+                  onChange={(e) => setRobotsTxt(e.target.value)}
+                />
+              </div>
+              <div className="toolbar">
+                <button
+                  type="button"
+                  className="btn btnPrimary btnSm"
+                  onClick={async () => {
+                    setError('');
+                    setMessage('');
+                    try {
+                      await api.saveSeoSettings({robotsTxt, buildMinify});
+                      setMessage('Saved SEO robots.txt & production build minification setting.');
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Failed to save SEO settings.');
+                    }
+                  }}
+                >
+                  <Save size={14} /> Save SEO &amp; Build Settings
+                </button>
+                <a href="/robots.txt" target="_blank" rel="noreferrer" className="btn btnSm">
+                  View /robots.txt
+                </a>
+                <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="btn btnSm">
+                  View /sitemap.xml
+                </a>
+              </div>
+            </div>
+          )}
           <ServerIntegrationsPanel user={user} mode="integrations" />
           <SettingsToolsPanel user={user} mode="integrations" />
         </>

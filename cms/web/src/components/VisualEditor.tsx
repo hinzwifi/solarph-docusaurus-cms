@@ -170,6 +170,13 @@ export default function VisualEditor({
     savedAt: string;
   } | null>(null);
   const [previewNotice, setPreviewNotice] = useState('');
+  const [mdxIssues, setMdxIssues] = useState<
+    {line: number; severity: 'error' | 'warning'; message: string}[]
+  >([]);
+  const [validatingMdx, setValidatingMdx] = useState(false);
+  const [showSeoPanel, setShowSeoPanel] = useState(false);
+  const [schedulePublishAt, setSchedulePublishAt] = useState('');
+  const [scheduleUnpublishAt, setScheduleUnpublishAt] = useState('');
 
   const draftStorageKey = `docscms_draft_${post?.id ?? 'new'}`;
 
@@ -566,10 +573,32 @@ export default function VisualEditor({
         locale: locale.trim() || 'en',
       };
 
+      let savedPostId = post?.id;
       if (post) {
         await api.updatePost(post.id, payload);
       } else {
-        await api.createPost(payload);
+        const created = await api.createPost(payload);
+        savedPostId = created.post.id;
+      }
+
+      // Feature #1: Auto-create one-off publish / unpublish schedules when set
+      if (savedPostId && user.role !== 'contributor') {
+        if (schedulePublishAt) {
+          await api.createSchedule({
+            post_id: savedPostId,
+            action: 'publish',
+            schedule_type: 'once',
+            run_at: new Date(schedulePublishAt).toISOString(),
+          });
+        }
+        if (scheduleUnpublishAt) {
+          await api.createSchedule({
+            post_id: savedPostId,
+            action: 'unpublish',
+            schedule_type: 'once',
+            run_at: new Date(scheduleUnpublishAt).toISOString(),
+          });
+        }
       }
       try {
         window.localStorage.removeItem(draftStorageKey);
@@ -1432,14 +1461,206 @@ export default function VisualEditor({
               />
               Hide Table of Contents
             </label>
+            {user.role !== 'contributor' && (
+              <>
+                <div className="fieldGroup">
+                  <label className="fieldLabel" htmlFor="ed-sched-pub">
+                    Schedule Publish (optional)
+                  </label>
+                  <input
+                    id="ed-sched-pub"
+                    type="datetime-local"
+                    className="input"
+                    value={schedulePublishAt}
+                    onChange={(e) => setSchedulePublishAt(e.target.value)}
+                  />
+                </div>
+                <div className="fieldGroup">
+                  <label className="fieldLabel" htmlFor="ed-sched-unpub">
+                    Auto-Unpublish At (optional)
+                  </label>
+                  <input
+                    id="ed-sched-unpub"
+                    type="datetime-local"
+                    className="input"
+                    value={scheduleUnpublishAt}
+                    onChange={(e) => setScheduleUnpublishAt(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
 
+      {/* Feature #3: SEO & Auto-Generated OpenGraph Social Card Studio */}
+      <div className="panel stack" style={{gap: '0.65rem'}}>
+        <div className="rowBetween">
+          <div>
+            <strong style={{fontSize: '0.9rem'}}>SEO &amp; Social Card Studio (OpenGraph)</strong>
+            <div style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
+              Google Search preview + automatic 1200x630 OpenGraph preview card.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btnSm"
+            onClick={() => setShowSeoPanel((v) => !v)}
+          >
+            {showSeoPanel ? 'Hide SEO Preview' : 'SEO & Social Card'}
+          </button>
+        </div>
+
+        {showSeoPanel && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: '0.9rem',
+            }}
+          >
+            <div className="stack" style={{gap: '0.55rem'}}>
+              <div className="fieldGroup">
+                <label className="fieldLabel" htmlFor="ed-seo-desc">
+                  Meta Description ({String(parsedFm.description || excerpt || '').length}/160)
+                </label>
+                <textarea
+                  id="ed-seo-desc"
+                  className="input"
+                  rows={2}
+                  value={typeof parsedFm.description === 'string' ? parsedFm.description : excerpt}
+                  onChange={(e) => updateFrontmatterField('description', e.target.value)}
+                  placeholder="Concise summary shown in Google and Facebook/Discord previews"
+                />
+              </div>
+              <div className="fieldGroup">
+                <label className="fieldLabel" htmlFor="ed-seo-image">
+                  Custom Social Image URL (optional — auto-generated if blank)
+                </label>
+                <input
+                  id="ed-seo-image"
+                  className="input"
+                  value={typeof parsedFm.image === 'string' ? parsedFm.image : ''}
+                  onChange={(e) => updateFrontmatterField('image', e.target.value.trim())}
+                  placeholder={`/api/public/og/${slug || 'default'}.png`}
+                />
+              </div>
+              <div
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '0.75rem',
+                  background: 'var(--bg-muted)',
+                }}
+              >
+                <div style={{fontSize: '0.72rem', color: 'var(--text-muted)'}}>
+                  Google Search Preview · /docs/{slug || 'your-slug'}
+                </div>
+                <div style={{fontSize: '0.98rem', fontWeight: 700, color: '#1a0dab', marginTop: 2}}>
+                  {title || 'Untitled Guide'}
+                </div>
+                <div style={{fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2}}>
+                  {(typeof parsedFm.description === 'string' && parsedFm.description) ||
+                    excerpt ||
+                    'Add an excerpt or meta description to control how this page appears in search results.'}
+                </div>
+              </div>
+            </div>
+
+            <div className="stack" style={{gap: '0.45rem'}}>
+              <span className="fieldLabel">Facebook / Discord / Messenger Card Preview</span>
+              <div
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                  background: 'var(--bg-elevated)',
+                }}
+              >
+                <img
+                  src={
+                    typeof parsedFm.image === 'string' && parsedFm.image
+                      ? parsedFm.image
+                      : `/api/public/og/${encodeURIComponent(slug || 'default')}.png`
+                  }
+                  alt="OpenGraph social preview"
+                  style={{width: '100%', aspectRatio: '1200 / 630', objectFit: 'cover', display: 'block'}}
+                />
+                <div style={{padding: '0.6rem 0.75rem'}}>
+                  <div style={{fontSize: '0.86rem', fontWeight: 700}}>{title || 'Untitled Guide'}</div>
+                  <div style={{fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2}}>
+                    {(typeof parsedFm.description === 'string' && parsedFm.description) || excerpt || 'Auto-generated OpenGraph card'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* #8 Pre-Build MDX Syntax Issues Banner */}
+      {mdxIssues.length > 0 && (
+        <div
+          className="panel stack"
+          style={{
+            gap: '0.4rem',
+            borderColor: mdxIssues.some((i) => i.severity === 'error')
+              ? 'var(--danger)'
+              : 'var(--warning)',
+          }}
+        >
+          <div className="rowBetween">
+            <strong style={{fontSize: '0.86rem'}}>
+              MDX Syntax Check ({mdxIssues.length} issue{mdxIssues.length === 1 ? '' : 's'})
+            </strong>
+            <button type="button" className="btn btnSm" onClick={() => setMdxIssues([])}>
+              Dismiss
+            </button>
+          </div>
+          {mdxIssues.map((iss, idx) => (
+            <div key={idx} style={{fontSize: '0.8rem', color: iss.severity === 'error' ? 'var(--danger)' : 'var(--text-muted)'}}>
+              <strong>Line {iss.line} ({iss.severity}):</strong> {iss.message}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="rowBetween">
-        <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
+        <div className="toolbar">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btnSm"
+            disabled={validatingMdx}
+            onClick={async () => {
+              setValidatingMdx(true);
+              try {
+                let latest = bodyMdx;
+                if (editor && (editorMode === 'visual' || editorMode === 'split')) {
+                  const storage = editor.storage as unknown as {
+                    markdown?: {getMarkdown: () => string};
+                  };
+                  if (storage.markdown?.getMarkdown) {
+                    latest = normalizeMdxWidgets(storage.markdown.getMarkdown());
+                  }
+                }
+                const res = await api.validateMdx(latest);
+                setMdxIssues(res.issues);
+                if (res.issues.length === 0) {
+                  setPreviewNotice('MDX syntax looks clean — ready to build!');
+                }
+              } catch {
+                // ignore
+              } finally {
+                setValidatingMdx(false);
+              }
+            }}
+          >
+            {validatingMdx ? 'Checking...' : 'Check MDX'}
+          </button>
+        </div>
         <div className="toolbar">
           {user.role === 'contributor' ? (
             <>

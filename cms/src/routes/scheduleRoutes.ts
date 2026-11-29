@@ -25,6 +25,25 @@ export function createScheduleRoutes(
 ): Router {
   const router = Router();
 
+  router.get('/schedules/calendar', requireAuth, (req, res) => {
+    const monthParam =
+      typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month)
+        ? req.query.month
+        : new Date().toISOString().slice(0, 7);
+    const items = db
+      .prepare(
+        `
+        SELECT s.*, p.title as post_title, p.slug as post_slug, p.status as post_status
+        FROM schedules s
+        JOIN posts p ON p.id = s.post_id
+        WHERE substr(COALESCE(s.next_run_at, s.run_at, ''), 1, 7) = ?
+        ORDER BY COALESCE(s.next_run_at, s.run_at) ASC
+      `,
+      )
+      .all(monthParam);
+    res.json({month: monthParam, events: items});
+  });
+
   router.get('/schedules', requireAuth, (_req, res) => {
     const schedules = db
       .prepare(
