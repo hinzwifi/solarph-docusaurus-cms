@@ -22,9 +22,10 @@ import {
 
 interface Props {
   user: User;
+  mode?: 'all' | 'security' | 'integrations';
 }
 
-export default function SettingsToolsPanel({user}: Props) {
+export default function SettingsToolsPanel({user, mode = 'all'}: Props) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -80,6 +81,7 @@ export default function SettingsToolsPanel({user}: Props) {
       {msg && <div className="alertSuccess">{msg}</div>}
 
       {/* #6 Two-Factor Authentication & Active Sessions */}
+      {(mode === 'all' || mode === 'security') && (
       <div className="panel stack">
         <div className="rowBetween">
           <div className="toolbar">
@@ -243,9 +245,10 @@ export default function SettingsToolsPanel({user}: Props) {
           ))}
         </div>
       </div>
+      )}
 
       {/* #4 301 Redirect Manager */}
-      {user.role !== 'contributor' && (
+      {(mode === 'all' || mode === 'integrations') && user.role !== 'contributor' && (
         <div className="panel stack">
           <div className="toolbar">
             <Link2 size={16} />
@@ -340,7 +343,7 @@ export default function SettingsToolsPanel({user}: Props) {
       )}
 
       {/* #13 Broken Link & Broken Image Scanner */}
-      {user.role !== 'contributor' && (
+      {(mode === 'all' || mode === 'integrations') && user.role !== 'contributor' && (
         <div className="panel stack">
           <div className="rowBetween">
             <div className="toolbar">
@@ -398,7 +401,7 @@ export default function SettingsToolsPanel({user}: Props) {
       )}
 
       {/* #20 Scoped Read-Only API Keys */}
-      {user.role === 'admin' && (
+      {(mode === 'all' || mode === 'security') && user.role === 'admin' && (
         <div className="panel stack">
           <div className="toolbar">
             <KeyRound size={16} />

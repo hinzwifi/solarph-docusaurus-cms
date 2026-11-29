@@ -20,7 +20,77 @@ export function securityHeaders(
     'Permissions-Policy',
     'geolocation=(), camera=(), microphone=()',
   );
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "img-src 'self' data: blob: https: http:",
+      "style-src 'self' 'unsafe-inline' https:",
+      "script-src 'self' 'unsafe-inline' https:",
+      "font-src 'self' data: https:",
+      "connect-src 'self' https: http:",
+    ].join('; '),
+  );
   next();
+}
+
+export function csrfOriginCheck(allowedOrigins: string[]) {
+  const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (safeMethods.has(req.method)) {
+      next();
+      return;
+    }
+    // Only enforce Origin/Referer CSRF check on cookie-authenticated browser requests
+    const hasCookie = Boolean(req.cookies?.cms_session);
+    const hasHeaderAuth = Boolean(
+      req.headers.authorization || req.headers['x-api-key'],
+    );
+    if (!hasCookie || hasHeaderAuth) {
+      next();
+      return;
+    }
+
+    const originHeader = String(req.headers.origin || '').trim();
+    const refererHeader = String(req.headers.referer || '').trim();
+    const sourceOrigin =
+      originHeader ||
+      (() => {
+        try {
+          return refererHeader ? new URL(refererHeader).origin : '';
+        } catch {
+          return '';
+        }
+      })();
+
+    if (!sourceOrigin) {
+      next();
+      return;
+    }
+
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
+      .split(',')[0]
+      .trim();
+    const proto = forwardedProto || req.protocol || 'http';
+    const host = String(req.headers['x-forwarded-host'] || req.get('host') || '')
+      .split(',')[0]
+      .trim();
+    const sameOrigin = host ? `${proto}://${host}` : '';
+
+    if (
+      sourceOrigin === sameOrigin ||
+      allowedOrigins.includes(sourceOrigin) ||
+      allowedOrigins.includes('*')
+    ) {
+      next();
+      return;
+    }
+
+    res.status(403).json({error: 'CSRF origin check failed.'});
+  };
 }
 
 interface RateBucket {
@@ -30,6 +100,19 @@ interface RateBucket {
 
 const MAX_RATE_BUCKETS = 5000;
 
+export function getClientIp(req: Request): string {
+  // Prefer Cloudflare Tunnel header when present, else Express trust-proxy req.ip
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) {
+    return cfIp.trim();
+  }
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) {
+    return realIp.trim();
+  }
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
 export function createAuthRateLimiter(
   maxAttempts = 5,
   windowMs = 15 * 60 * 1000,
@@ -37,7 +120,7 @@ export function createAuthRateLimiter(
   const buckets = new Map<string, RateBucket>();
 
   return (req: Request, res: Response, next: NextFunction): void => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const ip = getClientIp(req);
     const now = Date.now();
 
     // Prevent unbounded map growth

@@ -7,6 +7,7 @@ import {
   syncPostToDocusaurus,
   type PostSyncRecord,
 } from './docusaurusSync.js';
+import type {StorageService} from './storage.js';
 
 interface ScheduleRow {
   id: number;
@@ -68,6 +69,7 @@ export class ContentScheduler {
   private readonly onDocsChanged?: () => void;
   private readonly dbPath?: string;
   private readonly repoRoot?: string;
+  private readonly storage?: StorageService;
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private lastBackupDay = '';
@@ -78,12 +80,14 @@ export class ContentScheduler {
     onDocsChanged?: () => void,
     dbPath?: string,
     repoRoot?: string,
+    storage?: StorageService,
   ) {
     this.db = db;
     this.docsDir = docsDir;
     this.onDocsChanged = onDocsChanged;
     this.dbPath = dbPath;
     this.repoRoot = repoRoot;
+    this.storage = storage;
   }
 
   start(intervalMs = 30000): void {
@@ -222,6 +226,16 @@ export class ContentScheduler {
 
     execFile('tar', args, (err) => {
       if (err) return;
+      // #2 Optional Offsite S3/R2 Backup Sync
+      const s3Setting = this.db
+        .prepare("SELECT value_json FROM cms_settings WHERE key = 'auto_backup_s3'")
+        .get() as {value_json: string} | undefined;
+      if (
+        this.storage &&
+        (s3Setting?.value_json === 'true' || s3Setting?.value_json === '"true"')
+      ) {
+        void this.storage.uploadBackupArchive(archivePath, filename).catch(() => {});
+      }
       try {
         const autoFiles = fs
           .readdirSync(backupsDir)

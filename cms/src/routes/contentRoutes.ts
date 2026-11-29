@@ -52,6 +52,7 @@ const postCreateSchema = z.object({
     .enum(['draft', 'pending_approval', 'scheduled', 'published'])
     .default('draft'),
   comments_enabled: z.boolean().default(true),
+  locale: z.string().trim().min(2).max(16).default('en'),
 });
 
 const postUpdateSchema = postCreateSchema.partial();
@@ -497,8 +498,8 @@ export function createContentRoutes(
           `
           INSERT INTO posts (
             content_type_id, slug, title, excerpt, body_mdx, frontmatter_json,
-            status, author_id, comments_enabled, published_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            status, author_id, comments_enabled, locale, published_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         )
         .run(
@@ -511,6 +512,7 @@ export function createContentRoutes(
           finalStatus,
           user.id,
           d.comments_enabled ? 1 : 0,
+          d.locale || 'en',
           publishedAt,
         );
 

@@ -26,6 +26,8 @@ import {
   X,
 } from 'lucide-react';
 import SettingsToolsPanel from './SettingsToolsPanel';
+import ServerIntegrationsPanel from './ServerIntegrationsPanel';
+import {evaluateBrandContrast} from '../utils/contrast';
 import {
   api,
   type AnalyticsSummary,
@@ -66,14 +68,19 @@ export default function OperationsPage({
   const [mutedSeeds, setMutedSeeds] = useState<{seed: string; reason: string; created_at: string}[]>([]);
   const [spamKeywords, setSpamKeywords] = useState('');
   const [autoBackupEnabled, setAutoBackupEnabled] = useState(false);
+  const [autoBackupS3, setAutoBackupS3] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [settingsTab, setSettingsTab] = useState<
+    'branding' | 'types' | 'storage' | 'security' | 'integrations'
+  >(user.role === 'admin' ? 'branding' : 'security');
   const [storageInfo, setStorageInfo] = useState<{
     active: string;
     configured: Record<string, boolean>;
   } | null>(null);
   const [branding, setBranding] = useState<SiteBranding>({
-    title: 'SolarPH Handbook',
+    title: 'Docs Hub',
     tagline: '',
-    navbarTitle: 'SolarPH Handbook',
+    navbarTitle: 'Docs Hub',
     logoUrl: 'img/logo.svg',
     footerCopyright: '',
   });
@@ -142,6 +149,14 @@ export default function OperationsPage({
         setAutoBackupEnabled(
           res.settings.auto_backup_enabled === true ||
             res.settings.auto_backup_enabled === 'true',
+        );
+        setAutoBackupS3(
+          res.settings.auto_backup_s3 === true ||
+            res.settings.auto_backup_s3 === 'true',
+        );
+        setRegistrationEnabled(
+          res.settings.registration_enabled !== false &&
+            res.settings.registration_enabled !== 'false',
         );
         if (res.settings.branding && typeof res.settings.branding === 'object') {
           setBranding((prev) => ({
@@ -931,11 +946,69 @@ export default function OperationsPage({
     );
   }
 
+  const brandContrast = evaluateBrandContrast(branding.primaryColor || '#2e8555');
+
   return (
     <div className="stack">
       {error && <div className="alertError">{error}</div>}
       {message && <div className="alertSuccess">{message}</div>}
 
+      {/* 5 Clean Settings Tabs */}
+      <div className="panel toolbar" role="tablist" aria-label="Settings Categories" style={{gap: '0.45rem'}}>
+        {user.role === 'admin' && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={settingsTab === 'branding'}
+            className={`btn btnSm ${settingsTab === 'branding' ? 'btnPrimary' : ''}`}
+            onClick={() => setSettingsTab('branding')}
+          >
+            Branding &amp; Theme
+          </button>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={settingsTab === 'types'}
+          className={`btn btnSm ${settingsTab === 'types' ? 'btnPrimary' : ''}`}
+          onClick={() => setSettingsTab('types')}
+        >
+          Content Types
+        </button>
+        {user.role === 'admin' && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={settingsTab === 'storage'}
+            className={`btn btnSm ${settingsTab === 'storage' ? 'btnPrimary' : ''}`}
+            onClick={() => setSettingsTab('storage')}
+          >
+            Storage &amp; Backups
+          </button>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={settingsTab === 'security'}
+          className={`btn btnSm ${settingsTab === 'security' ? 'btnPrimary' : ''}`}
+          onClick={() => setSettingsTab('security')}
+        >
+          Security &amp; API
+        </button>
+        {user.role !== 'contributor' && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={settingsTab === 'integrations'}
+            className={`btn btnSm ${settingsTab === 'integrations' ? 'btnPrimary' : ''}`}
+            onClick={() => setSettingsTab('integrations')}
+          >
+            Integrations
+          </button>
+        )}
+      </div>
+
+      {settingsTab === 'storage' && (
       <div className="panel stack">
         <strong>Storage Connectors</strong>
         <div className="statsStrip">
@@ -944,7 +1017,7 @@ export default function OperationsPage({
             <div className="statValue" style={{fontSize: '1.05rem'}}>Ready</div>
           </div>
           <div className="statBox">
-            <div className="statLabel">AWS S3</div>
+            <div className="statLabel">S3 / Self-Hosted S3 (MinIO, Garage)</div>
             <div className="statValue" style={{fontSize: '1.05rem'}}>
               {storageInfo?.configured.s3 ? 'Connected' : 'Configure in .env'}
             </div>
@@ -957,8 +1030,9 @@ export default function OperationsPage({
           </div>
         </div>
       </div>
+      )}
 
-      {user.role === 'admin' && (
+      {settingsTab === 'branding' && user.role === 'admin' && (
         <form
           className="panel stack"
           onSubmit={async (e) => {
@@ -1162,56 +1236,152 @@ export default function OperationsPage({
                 <option value="dark">Dark</option>
               </select>
             </div>
+            <div className="fieldGroup" style={{gridColumn: '1 / -1'}}>
+              <div
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: '10px',
+                  padding: '0.85rem 1rem',
+                  background: 'var(--surface-subtle)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.65rem',
+                }}
+              >
+                <div className="rowBetween" style={{flexWrap: 'wrap', gap: '0.5rem'}}>
+                  <strong style={{fontSize: '0.86rem'}}>
+                    WCAG Text Visibility &amp; Adaptive Contrast Check
+                  </strong>
+                  <div className="toolbar" style={{gap: '0.4rem'}}>
+                    <span
+                      className={`badge ${
+                        brandContrast.heroGrade === 'Low Contrast'
+                          ? 'badgeRejected'
+                          : 'badgePublished'
+                      }`}
+                    >
+                      Hero: {brandContrast.heroRatio}:1 ({brandContrast.heroGrade})
+                    </span>
+                    <span
+                      className={`badge ${
+                        brandContrast.lightSurfaceGrade === 'Low Contrast'
+                          ? 'badgePending'
+                          : 'badgePublished'
+                      }`}
+                    >
+                      Light Mode: {brandContrast.lightSurfaceRatio}:1 ({brandContrast.lightSurfaceGrade})
+                    </span>
+                    <span
+                      className={`badge ${
+                        brandContrast.darkSurfaceGrade === 'Low Contrast'
+                          ? 'badgePending'
+                          : 'badgePublished'
+                      }`}
+                    >
+                      Dark Mode: {brandContrast.darkSurfaceRatio}:1 ({brandContrast.darkSurfaceGrade})
+                    </span>
+                  </div>
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: '0.6rem',
+                  }}
+                >
+                  <div
+                    style={{
+                      background: branding.primaryColor || '#2e8555',
+                      color: brandContrast.bestHeroInk,
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '8px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Aa Hero Banner Preview (Auto{' '}
+                    {brandContrast.bestHeroInk === '#ffffff' ? 'White' : 'Dark'} Ink)
+                  </div>
+                  <div
+                    style={{
+                      background: '#ffffff',
+                      color: branding.primaryColor || '#2e8555',
+                      border: '1px solid var(--border)',
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '8px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Aa Light Mode Link Preview
+                  </div>
+                  <div
+                    style={{
+                      background: '#0f172a',
+                      color: brandContrast.darkModeAccent,
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '8px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Aa Dark Mode Link Preview
+                  </div>
+                </div>
+              </div>
+            </div>
             <div className="fieldGroup">
-              <label className="fieldLabel" htmlFor="br-hero1">Homepage Primary Button</label>
+              <label className="fieldLabel" htmlFor="br-locales">
+                Enabled Languages / i18n (comma-separated, e.g. en, es, fil)
+              </label>
               <input
-                id="br-hero1"
+                id="br-locales"
                 className="input"
-                value={branding.heroPrimaryBtnLabel || 'Read the Handbook'}
+                value={(branding.locales || ['en']).join(', ')}
                 onChange={(e) =>
-                  setBranding({...branding, heroPrimaryBtnLabel: e.target.value})
+                  setBranding({
+                    ...branding,
+                    locales: e.target.value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
                 }
+                placeholder="en, es, fil"
               />
             </div>
             <div className="fieldGroup">
-              <label className="fieldLabel" htmlFor="br-hero2">Homepage Secondary Button</label>
+              <label className="fieldLabel" htmlFor="br-analytics-src">
+                Head Analytics Script URL (Plausible / Umami / Custom)
+              </label>
               <input
-                id="br-hero2"
+                id="br-analytics-src"
                 className="input"
-                value={branding.heroSecondaryBtnLabel || 'Try Sizing Calculator'}
+                value={branding.analyticsScriptUrl || ''}
                 onChange={(e) =>
-                  setBranding({...branding, heroSecondaryBtnLabel: e.target.value})
+                  setBranding({...branding, analyticsScriptUrl: e.target.value})
                 }
+                placeholder="https://analytics.yourdomain.com/js/script.js"
               />
             </div>
             <div className="fieldGroup" style={{gridColumn: '1 / -1'}}>
-              <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.86rem', fontWeight: 600}}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(branding.announcementEnabled)}
-                  onChange={(e) =>
-                    setBranding({...branding, announcementEnabled: e.target.checked})
-                  }
-                />
-                Enable Top Announcement Bar on Docusaurus Site
+              <label className="fieldLabel" htmlFor="br-custom-css">
+                Custom CSS Overrides (injected into src/css/custom.css)
               </label>
-              {branding.announcementEnabled && (
-                <input
-                  className="input"
-                  style={{marginTop: '0.4rem'}}
-                  value={branding.announcementText || ''}
-                  onChange={(e) =>
-                    setBranding({...branding, announcementText: e.target.value})
-                  }
-                  placeholder="e.g. 2026 Solar Price Benchmarks are now updated!"
-                />
-              )}
+              <textarea
+                id="br-custom-css"
+                className="textarea"
+                style={{fontFamily: 'var(--font-mono)', minHeight: '72px'}}
+                value={branding.customCss || ''}
+                onChange={(e) => setBranding({...branding, customCss: e.target.value})}
+                placeholder="/* e.g. .hero__title { letter-spacing: -0.02em; } */"
+              />
             </div>
           </div>
         </form>
       )}
 
-      {user.role === 'admin' && (
+      {settingsTab === 'integrations' && user.role === 'admin' && (
         <form
           className="panel stack"
           onSubmit={async (e) => {
@@ -1325,7 +1495,7 @@ export default function OperationsPage({
         </form>
       )}
 
-      {user.role !== 'contributor' && (
+      {settingsTab === 'types' && user.role !== 'contributor' && (
         <form className="panel stack" onSubmit={(e) => void handleSaveContentType(e)}>
           <div className="rowBetween">
             <strong>
@@ -1425,7 +1595,7 @@ export default function OperationsPage({
         </form>
       )}
 
-      {user.role === 'admin' && (
+      {settingsTab === 'storage' && user.role === 'admin' && (
         <div className="panel stack">
           <div className="rowBetween">
             <div className="toolbar">
@@ -1449,6 +1619,23 @@ export default function OperationsPage({
                   }}
                 />
                 Auto Daily Backup
+              </label>
+              <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem'}}>
+                <input
+                  type="checkbox"
+                  checked={autoBackupS3}
+                  onChange={async (e) => {
+                    const next = e.target.checked;
+                    setAutoBackupS3(next);
+                    await api.saveSettings({auto_backup_s3: next});
+                    setMessage(
+                      next
+                        ? 'Daily backups will also push to S3/R2.'
+                        : 'Offsite S3/R2 backup sync disabled.',
+                    );
+                  }}
+                />
+                Sync Backups to S3/R2
               </label>
               <button
                 type="button"
@@ -1494,6 +1681,22 @@ export default function OperationsPage({
                       type="button"
                       className="btn btnSm"
                       onClick={async () => {
+                        setError('');
+                        setMessage('');
+                        try {
+                          const res = await api.pushBackupToS3(b.filename);
+                          setMessage(res.detail);
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : 'S3 upload failed.');
+                        }
+                      }}
+                    >
+                      Push to S3
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSm"
+                      onClick={async () => {
                         if (!window.confirm(`Restore docs & branding from ${b.filename}?`)) return;
                         setError('');
                         setMessage('');
@@ -1518,6 +1721,7 @@ export default function OperationsPage({
         </div>
       )}
 
+      {settingsTab === 'types' && (
       <div className="tableWrap">
         <table className="table">
           <thead>
@@ -1603,8 +1807,52 @@ export default function OperationsPage({
           </tbody>
         </table>
       </div>
+      )}
 
-      <SettingsToolsPanel user={user} />
+      {settingsTab === 'storage' && (
+        <ServerIntegrationsPanel user={user} mode="storage" />
+      )}
+
+      {settingsTab === 'security' && (
+        <>
+          {user.role === 'admin' && (
+            <div className="panel rowBetween">
+              <div>
+                <strong>Public Contributor Registration</strong>
+                <div style={{fontSize: '0.82rem', color: 'var(--text-muted)'}}>
+                  Disable to lock down /admin so only existing users can sign in.
+                </div>
+              </div>
+              <label style={{display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 600, fontSize: '0.86rem'}}>
+                <input
+                  type="checkbox"
+                  checked={registrationEnabled}
+                  onChange={async (e) => {
+                    const next = e.target.checked;
+                    setRegistrationEnabled(next);
+                    await api.saveSettings({registration_enabled: next});
+                    setMessage(
+                      next
+                        ? 'Public Contributor registration enabled.'
+                        : 'Public registration locked down (disabled).',
+                    );
+                  }}
+                />
+                {registrationEnabled ? 'Allowed' : 'Disabled (Locked)'}
+              </label>
+            </div>
+          )}
+          <SettingsToolsPanel user={user} mode="security" />
+          <ServerIntegrationsPanel user={user} mode="security" />
+        </>
+      )}
+
+      {settingsTab === 'integrations' && (
+        <>
+          <ServerIntegrationsPanel user={user} mode="integrations" />
+          <SettingsToolsPanel user={user} mode="integrations" />
+        </>
+      )}
     </div>
   );
 }

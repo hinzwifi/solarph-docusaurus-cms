@@ -1,4 +1,5 @@
 import type {DbClient} from '../db/database.js';
+import {assertSafeExternalUrl, type SecretBox} from './crypto.js';
 
 export interface AppriseConfig {
   enabled: boolean;
@@ -11,12 +12,14 @@ export interface AppriseConfig {
 
 export class AppriseNotifier {
   private readonly db: DbClient;
+  private readonly secretBox?: SecretBox;
 
-  constructor(db: DbClient) {
+  constructor(db: DbClient, secretBox?: SecretBox) {
     this.db = db;
+    this.secretBox = secretBox;
   }
 
-  getConfig(): AppriseConfig {
+  getConfig(maskSecrets = false): AppriseConfig {
     const row = this.db
       .prepare("SELECT value_json FROM cms_settings WHERE key = 'apprise'")
       .get() as {value_json: string} | undefined;
@@ -31,7 +34,12 @@ export class AppriseNotifier {
     }
 
     const apiUrl = (saved.apiUrl || process.env.APPRISE_API_URL || '').trim();
-    const urls = (saved.urls || process.env.APPRISE_URLS || '').trim();
+    const rawUrls = saved.urls
+      ? this.secretBox
+        ? this.secretBox.decrypt(saved.urls)
+        : saved.urls
+      : process.env.APPRISE_URLS || '';
+    const urls = rawUrls.trim();
 
     return {
       enabled:
@@ -39,7 +47,7 @@ export class AppriseNotifier {
           ? Boolean(saved.enabled)
           : Boolean(apiUrl && urls),
       apiUrl,
-      urls,
+      urls: maskSecrets && urls ? '••••••••' : urls,
       notifyOnSubmission: saved.notifyOnSubmission ?? true,
       notifyOnReview: saved.notifyOnReview ?? true,
       notifyOnComment: saved.notifyOnComment ?? true,
@@ -63,9 +71,19 @@ export class AppriseNotifier {
       };
     }
 
-    const endpoint = cfg.apiUrl.endsWith('/notify')
-      ? cfg.apiUrl
-      : `${cfg.apiUrl.replace(/\/$/, '')}/notify`;
+    let safeApiUrl = '';
+    try {
+      safeApiUrl = assertSafeExternalUrl(cfg.apiUrl, 'Apprise API URL');
+    } catch (err) {
+      return {
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Blocked Apprise URL.',
+      };
+    }
+
+    const endpoint = safeApiUrl.endsWith('/notify')
+      ? safeApiUrl
+      : `${safeApiUrl.replace(/\/$/, '')}/notify`;
 
     try {
       const res = await fetch(endpoint, {
@@ -96,7 +114,7 @@ export class AppriseNotifier {
   }
 
   notifyAsync(
-    event: 'submission' | 'review' | 'comment',
+    event: 'submission' | 'review' | 'comment' | 'security',
     title: string,
     body: string,
     type: 'info' | 'success' | 'warning' = 'info',

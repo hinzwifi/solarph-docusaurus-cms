@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import {startAuthentication} from '@simplewebauthn/browser';
 import {
   Activity,
   ArrowDown,
@@ -12,6 +13,7 @@ import {
   Edit3,
   FileText,
   GripVertical,
+  Home,
   Image as ImageIcon,
   LayoutGrid,
   LogOut,
@@ -37,11 +39,13 @@ import {
 } from './api/client';
 import VisualEditor from './components/VisualEditor';
 import GovernancePage from './pages/GovernancePage';
+import HomepageEditorPage from './pages/HomepageEditorPage';
 import MediaPage from './pages/MediaPage';
 import OperationsPage from './pages/OperationsPage';
 
 type NavTab =
   | 'content'
+  | 'homepage'
   | 'approvals'
   | 'media'
   | 'schedules'
@@ -71,6 +75,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [hasUsers, setHasUsers] = useState(true);
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -139,6 +144,7 @@ export default function App() {
     try {
       const setup = await api.setupStatus();
       setHasUsers(setup.hasUsers);
+      setRegistrationEnabled(setup.registrationEnabled !== false);
       if (!setup.hasUsers) {
         setAuthMode('register');
       }
@@ -211,6 +217,25 @@ export default function App() {
       }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
+    }
+  }
+
+  async function handlePasskeyLogin() {
+    setAuthError('');
+    try {
+      const {options} = await api.passkeyLoginOptions(identifier.trim());
+      const assertion = await startAuthentication({
+        optionsJSON: options as never,
+      });
+      const res = await api.passkeyLoginVerify(
+        assertion,
+        String(options.challenge || ''),
+      );
+      setUser(res.user);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Passkey sign-in failed.',
+      );
     }
   }
 
@@ -298,7 +323,7 @@ export default function App() {
     return (
       <div className="authPage">
         <div className="authCard" style={{textAlign: 'center'}}>
-          Loading SolarPH CMS...
+          Loading Docusaurus CMS...
         </div>
       </div>
     );
@@ -412,7 +437,17 @@ export default function App() {
               : 'Sign In'}
           </button>
 
-          {hasUsers && (
+          {authMode === 'login' && hasUsers && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void handlePasskeyLogin()}
+            >
+              Sign in with Passkey
+            </button>
+          )}
+
+          {hasUsers && registrationEnabled && (
             <button
               type="button"
               className="btn"
@@ -439,6 +474,12 @@ export default function App() {
     roles?: User['role'][];
   }[] = [
     {id: 'content', label: 'Content', icon: <FileText size={16} />},
+    {
+      id: 'homepage',
+      label: 'Homepage',
+      icon: <Home size={16} />,
+      roles: ['admin'],
+    },
     {
       id: 'approvals',
       label: 'Approvals',
@@ -504,7 +545,7 @@ export default function App() {
           <div className="brandMark">
             <Sun size={16} />
           </div>
-          <span>SolarPH CMS</span>
+          <span>Docusaurus CMS</span>
         </div>
 
         <nav className="navList" aria-label="CMS Navigation">
@@ -1137,6 +1178,8 @@ export default function App() {
                 </div>
               )}
             </div>
+          ) : tab === 'homepage' ? (
+            <HomepageEditorPage />
           ) : tab === 'media' ? (
             <MediaPage user={user} />
           ) : tab === 'approvals' || tab === 'users' || tab === 'permissions' ? (

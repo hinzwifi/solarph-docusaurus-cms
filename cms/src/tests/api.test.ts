@@ -444,7 +444,65 @@ async function runTests() {
     });
     assert.equal(keyAuthPost.status, 401);
 
-    console.log('ALL 12 CMS API, AUTH, 2FA, RBAC, CRUD, SEARCH, STORAGE, FEEDS & SECURITY TESTS PASSED!');
+    // 13. Server & Whitelabel Integrations (#1 S3 config, #4 Git config, #8 AI config, #9 Passkey options, #10 Proxy headers)
+    const stCfg = await apiFetch('/storage/config', {}, modToken);
+    assert.equal(stCfg.status, 200);
+    const stSave = await apiFetch(
+      '/storage/config',
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          storageProvider: 'local',
+          s3: {endpoint: 'http://minio:9000', bucket: 'docs-media', forcePathStyle: true},
+        }),
+      },
+      modToken,
+    );
+    assert.equal(stSave.status, 200);
+
+    const gitCfg = await apiFetch('/git/config', {}, modToken);
+    assert.equal(gitCfg.status, 200);
+
+    const aiCfg = await apiFetch('/ai/config', {}, modToken);
+    assert.equal(aiCfg.status, 200);
+
+    const pkRegOpts = await apiFetch('/auth/passkeys/register/options', {method: 'POST'}, modToken);
+    assert.equal(pkRegOpts.status, 200);
+    assert.ok(pkRegOpts.body.options.challenge);
+
+    const pkLoginOpts = await apiFetch('/auth/passkeys/login/options', {
+      method: 'POST',
+      headers: {'CF-Connecting-IP': '203.0.113.42'},
+      body: JSON.stringify({}),
+    });
+    assert.equal(pkLoginOpts.status, 200);
+    assert.ok(pkLoginOpts.body.options.challenge);
+
+    // 14. Security Hardening: CSP header, SSRF block, and disable public registration
+    assert.ok(health.headers.get('content-security-policy')?.includes("object-src 'none'"));
+    const ssrfTry = await apiFetch(
+      '/ai/config',
+      {method: 'PUT', body: JSON.stringify({baseUrl: 'http://169.254.169.254/latest/meta-data'})},
+      modToken,
+    );
+    assert.equal(ssrfTry.status, 400);
+
+    await apiFetch(
+      '/settings',
+      {method: 'PUT', body: JSON.stringify({registration_enabled: false})},
+      modToken,
+    );
+    const blockedReg = await apiFetch('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: 'intruder',
+        email: 'intruder@example.com',
+        password: 'StrongPassword123!',
+      }),
+    });
+    assert.equal(blockedReg.status, 403);
+
+    console.log('ALL 14 WHITELABEL CMS, 2FA, PASSKEY, S3, GIT, AI, PROXY, CSP, SSRF & SECURITY TESTS PASSED!');
   } finally {
     server.close();
     instance.close();

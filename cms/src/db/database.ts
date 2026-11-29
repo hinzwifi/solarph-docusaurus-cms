@@ -290,6 +290,17 @@ export function initDatabase(dbPath: string): DbClient {
       last_used_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS passkeys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      credential_id TEXT NOT NULL UNIQUE,
+      public_key TEXT NOT NULL,
+      counter INTEGER NOT NULL DEFAULT 0,
+      transports TEXT NOT NULL DEFAULT '[]',
+      name TEXT NOT NULL DEFAULT 'Passkey',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   // Safe additive migrations for existing SQLite databases
@@ -342,6 +353,9 @@ export function initDatabase(dbPath: string): DbClient {
   const postCols = db.prepare('PRAGMA table_info(posts)').all() as {name: string}[];
   if (!postCols.some((c) => c.name === 'preview_token')) {
     db.exec('ALTER TABLE posts ADD COLUMN preview_token TEXT;');
+  }
+  if (!postCols.some((c) => c.name === 'locale')) {
+    db.exec("ALTER TABLE posts ADD COLUMN locale TEXT NOT NULL DEFAULT 'en';");
   }
 
   const mediaCols = db.prepare('PRAGMA table_info(media)').all() as {name: string}[];

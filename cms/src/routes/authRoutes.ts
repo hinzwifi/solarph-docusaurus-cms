@@ -4,10 +4,12 @@ import type {AppConfig} from '../config.js';
 import type {DbClient, UserRole} from '../db/database.js';
 import {
   createAuthRateLimiter,
+  getClientIp,
   requireAuth,
   requireRoles,
   type AuthedRequest,
 } from '../middleware/security.js';
+import type {AppriseNotifier} from '../services/notifier.js';
 import {
   createSession,
   digestSessionToken,
@@ -49,9 +51,50 @@ const transferAdminSchema = z.object({
   newRoleForSelf: z.enum(['moderator', 'contributor']).default('moderator'),
 });
 
-export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
+export function createAuthRoutes(
+  db: DbClient,
+  config: AppConfig,
+  notifier?: AppriseNotifier,
+): Router {
   const router = Router();
   const authLimiter = createAuthRateLimiter(5, 15 * 60 * 1000);
+  const failedByIp = new Map<string, {count: number; resetAt: number}>();
+
+  function isRegistrationAllowed(): boolean {
+    const row = db
+      .prepare("SELECT value_json FROM cms_settings WHERE key = 'registration_enabled'")
+      .get() as {value_json: string} | undefined;
+    if (!row) return true;
+    return row.value_json !== 'false' && row.value_json !== '"false"';
+  }
+
+  function noteFailedLogin(ip: string, identifier: string): void {
+    const now = Date.now();
+    if (failedByIp.size > 2000) {
+      for (const [k, v] of failedByIp.entries()) {
+        if (v.resetAt <= now) failedByIp.delete(k);
+      }
+    }
+    const existing = failedByIp.get(ip);
+    const nextCount = !existing || existing.resetAt <= now ? 1 : existing.count + 1;
+    failedByIp.set(ip, {count: nextCount, resetAt: now + 15 * 60 * 1000});
+    if (nextCount >= 3) {
+      recordAudit(
+        db,
+        undefined,
+        'auth.login_failed',
+        'auth',
+        ip,
+        `${nextCount} failed login attempts for "${identifier}" from ${ip}`,
+      );
+      notifier?.notifyAsync(
+        'security',
+        'Repeated Failed Login Attempts',
+        `${nextCount} failed login attempts for "${identifier}" from IP ${ip}.`,
+        'warning',
+      );
+    }
+  }
 
   router.get('/auth/setup-status', (_req, res) => {
     const row = db
@@ -60,10 +103,21 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
     res.json({
       hasUsers: row.count > 0,
       userCount: row.count,
+      registrationEnabled: row.count === 0 || isRegistrationAllowed(),
     });
   });
 
   router.post('/auth/register', authLimiter, async (req, res) => {
+    const userCount = (
+      db.prepare('SELECT COUNT(*) as count FROM users').get() as {count: number}
+    ).count;
+    if (userCount > 0 && !isRegistrationAllowed()) {
+      res.status(403).json({
+        error: 'Public registration is disabled by the administrator.',
+      });
+      return;
+    }
+
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -160,13 +214,16 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
         }
       | undefined;
 
+    const clientIp = getClientIp(req);
     if (!userRow || !userRow.is_active) {
+      noteFailedLogin(clientIp, identifier);
       res.status(401).json({error: 'Invalid credentials.'});
       return;
     }
 
     const valid = await verifyUserSecret(userRow.password_hash, password);
     if (!valid) {
+      noteFailedLogin(clientIp, identifier);
       res.status(401).json({error: 'Invalid credentials.'});
       return;
     }
@@ -177,19 +234,21 @@ export function createAuthRoutes(db: DbClient, config: AppConfig): Router {
         return;
       }
       if (!verifyTotpCode(userRow.totp_secret, totpCode)) {
+        noteFailedLogin(clientIp, identifier);
         res.status(401).json({error: 'Invalid 2FA authenticator code.'});
         return;
       }
     }
 
+    failedByIp.delete(clientIp);
     const session = createSession(db, userRow.id, config.sessionTtlHours, {
       userAgent: req.headers['user-agent'] || '',
-      ipAddress: req.ip || '',
+      ipAddress: clientIp,
     });
     res.cookie('cms_session', session.token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: config.nodeEnv === 'production',
+      secure: config.nodeEnv === 'production' && req.protocol === 'https',
       expires: new Date(session.expiresAt),
     });
 

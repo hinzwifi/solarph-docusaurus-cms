@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   DeleteObjectCommand,
+  HeadBucketCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -56,6 +57,130 @@ export class StorageService {
     this.config = config;
   }
 
+  applyRuntimeOverrides(overrides: {
+    storageProvider?: StorageProviderType;
+    s3?: Partial<AppConfig['s3']>;
+    r2?: Partial<AppConfig['r2']>;
+  }): void {
+    if (overrides.storageProvider) {
+      this.config.storageProvider = overrides.storageProvider;
+    }
+    if (overrides.s3) {
+      this.config.s3 = {...this.config.s3, ...overrides.s3};
+      this.s3Client = null;
+    }
+    if (overrides.r2) {
+      this.config.r2 = {...this.config.r2, ...overrides.r2};
+      this.r2Client = null;
+    }
+  }
+
+  getSafeConfig(): {
+    storageProvider: StorageProviderType;
+    s3: {
+      bucket: string;
+      region: string;
+      endpoint: string;
+      forcePathStyle: boolean;
+      publicUrl: string;
+      hasCredentials: boolean;
+    };
+    r2: {
+      bucket: string;
+      endpoint: string;
+      publicUrl: string;
+      hasCredentials: boolean;
+    };
+  } {
+    return {
+      storageProvider: this.config.storageProvider,
+      s3: {
+        bucket: this.config.s3.bucket,
+        region: this.config.s3.region,
+        endpoint: this.config.s3.endpoint,
+        forcePathStyle: this.config.s3.forcePathStyle,
+        publicUrl: this.config.s3.publicUrl,
+        hasCredentials: Boolean(
+          this.config.s3.accessKeyId && this.config.s3.secretAccessKey,
+        ),
+      },
+      r2: {
+        bucket: this.config.r2.bucket,
+        endpoint: this.config.r2.endpoint,
+        publicUrl: this.config.r2.publicUrl,
+        hasCredentials: Boolean(
+          this.config.r2.accessKeyId && this.config.r2.secretAccessKey,
+        ),
+      },
+    };
+  }
+
+  async testConnection(
+    provider: 's3' | 'r2',
+  ): Promise<{ok: boolean; detail: string}> {
+    try {
+      if (provider === 's3') {
+        if (!this.config.s3.bucket || !this.config.s3.accessKeyId) {
+          return {ok: false, detail: 'S3 bucket and credentials are required.'};
+        }
+        await this.getS3Client().send(
+          new HeadBucketCommand({Bucket: this.config.s3.bucket}),
+        );
+        return {
+          ok: true,
+          detail: `Connected to S3 bucket "${this.config.s3.bucket}"${this.config.s3.endpoint ? ` (${this.config.s3.endpoint})` : ''}.`,
+        };
+      }
+      if (!this.config.r2.bucket || !this.config.r2.endpoint || !this.config.r2.accessKeyId) {
+        return {ok: false, detail: 'R2 bucket, endpoint, and credentials are required.'};
+      }
+      await this.getR2Client().send(
+        new HeadBucketCommand({Bucket: this.config.r2.bucket}),
+      );
+      return {ok: true, detail: `Connected to R2 bucket "${this.config.r2.bucket}".`};
+    } catch (err) {
+      return {
+        ok: false,
+        detail: err instanceof Error ? err.message : 'S3 connection test failed.',
+      };
+    }
+  }
+
+  async uploadBackupArchive(
+    filePath: string,
+    filename: string,
+    provider: 's3' | 'r2' = this.config.storageProvider === 'r2' ? 'r2' : 's3',
+  ): Promise<{ok: boolean; key: string; detail: string}> {
+    const body = await fs.readFile(filePath);
+    const key = `backups/${filename}`;
+    if (provider === 'r2') {
+      if (!this.config.r2.bucket || !this.config.r2.endpoint || !this.config.r2.accessKeyId) {
+        throw new Error('Cloudflare R2 is not configured.');
+      }
+      await this.getR2Client().send(
+        new PutObjectCommand({
+          Bucket: this.config.r2.bucket,
+          Key: key,
+          Body: body,
+          ContentType: 'application/gzip',
+        }),
+      );
+      return {ok: true, key, detail: `Uploaded ${filename} to R2 (${key}).`};
+    }
+    if (!this.config.s3.bucket || !this.config.s3.accessKeyId) {
+      throw new Error('S3 storage is not configured.');
+    }
+    await this.getS3Client().send(
+      new PutObjectCommand({
+        Bucket: this.config.s3.bucket,
+        Key: key,
+        Body: body,
+        ContentType: 'application/gzip',
+      }),
+    );
+    return {ok: true, key, detail: `Uploaded ${filename} to S3 (${key}).`};
+  }
+
   getActiveProvider(): StorageProviderType {
     return this.config.storageProvider;
   }
@@ -86,7 +211,13 @@ export class StorageService {
   private getS3Client(): S3Client {
     if (!this.s3Client) {
       this.s3Client = new S3Client({
-        region: this.config.s3.region,
+        region: this.config.s3.region || 'us-east-1',
+        ...(this.config.s3.endpoint
+          ? {
+              endpoint: this.config.s3.endpoint,
+              forcePathStyle: this.config.s3.forcePathStyle,
+            }
+          : {}),
         credentials: {
           accessKeyId: this.config.s3.accessKeyId,
           secretAccessKey: this.config.s3.secretAccessKey,
@@ -169,7 +300,9 @@ export class StorageService {
       );
       const baseUrl =
         this.config.s3.publicUrl ||
-        `https://${this.config.s3.bucket}.s3.${this.config.s3.region}.amazonaws.com`;
+        (this.config.s3.endpoint
+          ? `${this.config.s3.endpoint.replace(/\/$/, '')}/${this.config.s3.bucket}`
+          : `https://${this.config.s3.bucket}.s3.${this.config.s3.region}.amazonaws.com`);
       const fullUrl = `${baseUrl.replace(/\/$/, '')}/${storageKey}`;
       return {
         filename,

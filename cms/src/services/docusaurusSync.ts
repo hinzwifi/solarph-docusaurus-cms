@@ -14,6 +14,7 @@ export interface PostSyncRecord {
   status: string;
   comments_enabled: number;
   directory: string;
+  locale?: string;
 }
 
 function safeResolveDocPath(docsDir: string, relPath: string): string {
@@ -138,7 +139,20 @@ export function syncPostToDocusaurus(
       ? `${post.directory}/${path.posix.basename(cleanSlug)}${ext}`
       : `${cleanSlug}${ext}`);
 
-  const fullPath = safeResolveDocPath(docsDir, relPath);
+  // #6 Multi-Language (i18n): non-default locales write to i18n/<locale>/docusaurus-plugin-content-docs/current/
+  const cleanLocale = (post.locale || 'en').replace(/[^a-zA-Z0-9_-]/g, '');
+  const targetDocsRoot =
+    cleanLocale && cleanLocale !== 'en'
+      ? path.resolve(
+          path.dirname(docsDir),
+          'i18n',
+          cleanLocale,
+          'docusaurus-plugin-content-docs',
+          'current',
+        )
+      : docsDir;
+
+  const fullPath = safeResolveDocPath(targetDocsRoot, relPath);
 
   if (post.status !== 'published') {
     return relPath;

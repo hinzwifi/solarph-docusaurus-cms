@@ -109,6 +109,8 @@ export default function VisualEditor({
   const [commentsEnabled, setCommentsEnabled] = useState<boolean>(
     post ? Boolean(post.comments_enabled) : true,
   );
+  const [locale, setLocale] = useState<string>(post?.locale || 'en');
+  const [aiLoading, setAiLoading] = useState(false);
   const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -127,7 +129,7 @@ export default function VisualEditor({
   } | null>(null);
   const [previewNotice, setPreviewNotice] = useState('');
 
-  const draftStorageKey = `solarph_cms_draft_${post?.id ?? 'new'}`;
+  const draftStorageKey = `docscms_draft_${post?.id ?? 'new'}`;
 
   // #18 Live word count & reading time
   const readStats = useMemo(() => {
@@ -380,6 +382,33 @@ export default function VisualEditor({
     }
   }
 
+  async function handleAiAssist(task: 'excerpt' | 'polish' | 'summarize' | 'outline') {
+    setError('');
+    setPreviewNotice('');
+    setAiLoading(true);
+    try {
+      const res = await api.aiAssist({task, title, content: bodyMdx});
+      if (!res.result) return;
+      if (task === 'excerpt') {
+        setExcerpt(res.result.slice(0, 300));
+        setPreviewNotice('AI generated SEO excerpt.');
+      } else if (task === 'polish') {
+        setBodyMdx(res.result);
+        if (editor) editor.commands.setContent(res.result);
+        setPreviewNotice('AI polished document content.');
+      } else {
+        const nextMd = `${bodyMdx}\n\n${res.result}\n`;
+        setBodyMdx(nextMd);
+        if (editor) editor.commands.setContent(nextMd);
+        setPreviewNotice(`AI appended ${task} to editor.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI assist failed.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
   async function handleSaveAsTemplate() {
     const tplName = window.prompt('Save current editor content as reusable template name:');
     if (!tplName?.trim()) return;
@@ -467,6 +496,7 @@ export default function VisualEditor({
         frontmatter_json: finalFrontmatterJson,
         status: targetStatus,
         comments_enabled: commentsEnabled,
+        locale: locale.trim() || 'en',
       };
 
       if (post) {
@@ -649,6 +679,17 @@ export default function VisualEditor({
                 </option>
               ))}
             </select>
+          </div>
+          <div className="fieldGroup">
+            <label className="fieldLabel" htmlFor="ed-locale">Language (i18n)</label>
+            <input
+              id="ed-locale"
+              className="input"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value)}
+              placeholder="en"
+              title="Default: en. Non-English syncs to i18n/<locale>/..."
+            />
           </div>
           <div className="fieldGroup">
             <label className="fieldLabel" htmlFor="ed-status">Status</label>
@@ -874,6 +915,24 @@ export default function VisualEditor({
           >
             <ImageIcon size={14} /> Media Library
           </button>
+          <select
+            className="select"
+            style={{width: 'auto', fontSize: '0.8rem', padding: '0.24rem 0.45rem'}}
+            disabled={aiLoading}
+            defaultValue=""
+            aria-label="AI Writing Assistant"
+            onChange={(e) => {
+              const task = e.target.value as 'excerpt' | 'polish' | 'summarize' | 'outline' | '';
+              e.target.value = '';
+              if (task) void handleAiAssist(task);
+            }}
+          >
+            <option value="">{aiLoading ? 'AI Thinking...' : 'AI Assist...'}</option>
+            <option value="excerpt">Generate SEO Excerpt</option>
+            <option value="polish">Fix Grammar &amp; Polish</option>
+            <option value="summarize">Append Key Takeaways</option>
+            <option value="outline">Generate Outline</option>
+          </select>
 
           <input
             ref={inlineImageInputRef}

@@ -106,7 +106,8 @@ export default function MediaPage({user}: Props) {
             >
               <option value="local">Local Self-Hosted (Active)</option>
               <option value="s3" disabled={!storageInfo.configured.s3}>
-                AWS S3 {storageInfo.configured.s3 ? '(Configured)' : '(Set S3_* in .env)'}
+                S3 / Self-Hosted S3 (MinIO, Garage, AWS){' '}
+                {storageInfo.configured.s3 ? '(Configured)' : '(Set S3_* in .env)'}
               </option>
               <option value="r2" disabled={!storageInfo.configured.r2}>
                 Cloudflare R2 {storageInfo.configured.r2 ? '(Configured)' : '(Set R2_* in .env)'}

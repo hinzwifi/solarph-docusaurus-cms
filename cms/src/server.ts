@@ -5,13 +5,21 @@ import cors from 'cors';
 import express from 'express';
 import {loadConfig, type AppConfig} from './config.js';
 import {initDatabase, type DbClient} from './db/database.js';
-import {attachAuth, requireAuth, requireRoles, securityHeaders} from './middleware/security.js';
+import {
+  attachAuth,
+  csrfOriginCheck,
+  requireAuth,
+  requireRoles,
+  securityHeaders,
+} from './middleware/security.js';
+import {SecretBox} from './services/crypto.js';
 import {createAuthRoutes} from './routes/authRoutes.js';
 import {createContentRoutes} from './routes/contentRoutes.js';
 import {buildRssXml, createExtraRoutes} from './routes/extraRoutes.js';
 import {createMediaRoutes} from './routes/mediaRoutes.js';
 import {createOpsRoutes} from './routes/opsRoutes.js';
 import {createScheduleRoutes} from './routes/scheduleRoutes.js';
+import {applySavedStorageConfig, createServerRoutes} from './routes/serverRoutes.js';
 import {purgeExpiredSessions} from './services/auth.js';
 import {DocusaurusBuilder} from './services/docusaurusBuilder.js';
 import {importExistingDocs} from './services/docusaurusSync.js';
@@ -31,8 +39,10 @@ export interface CmsAppInstance {
 export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance {
   const config: AppConfig = {...loadConfig(), ...customConfig};
   const db = initDatabase(config.dbPath);
+  const secretBox = new SecretBox(config.dbPath);
   const storage = new StorageService(config);
-  const notifier = new AppriseNotifier(db);
+  applySavedStorageConfig(db, storage, secretBox);
+  const notifier = new AppriseNotifier(db, secretBox);
   const builder = new DocusaurusBuilder(
     config.repoRoot,
     config.nodeEnv !== 'test',
@@ -46,6 +56,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     triggerDocsRebuild,
     config.dbPath,
     config.repoRoot,
+    storage,
   );
 
   // Import existing Docusaurus markdown/MDX files into SQLite on startup
@@ -55,21 +66,33 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
 
   const app = express();
   app.disable('x-powered-by');
+  // #10 Reverse Proxy (cloudflared / Nginx Proxy Manager / Caddy / Traefik)
+  app.set('trust proxy', config.trustProxy);
   app.use(securityHeaders);
-  app.use(
+  app.use((req, res, next) => {
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const proto = forwardedProto || req.protocol || 'http';
+    const host = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+    const sameOrigin = host ? `${proto}://${host}` : '';
     cors({
       origin(origin, callback) {
-        if (!origin || config.allowedOrigins.includes(origin)) {
+        if (
+          !origin ||
+          origin === sameOrigin ||
+          config.allowedOrigins.includes(origin) ||
+          config.allowedOrigins.includes('*')
+        ) {
           callback(null, true);
         } else {
           callback(null, false);
         }
       },
       credentials: true,
-    }),
-  );
+    })(req, res, next);
+  });
   app.use(cookieParser());
   app.use(express.json({limit: '2mb'}));
+  app.use(csrfOriginCheck(config.allowedOrigins));
   app.use(attachAuth(db));
 
   // Health endpoint
@@ -101,12 +124,13 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   );
 
   // API Routes
-  app.use('/api', createAuthRoutes(db, config));
+  app.use('/api', createAuthRoutes(db, config, notifier));
   app.use('/api', createContentRoutes(db, config, triggerDocsRebuild, notifier));
   app.use('/api', createMediaRoutes(db, storage));
   app.use('/api', createScheduleRoutes(db, scheduler));
-  app.use('/api', createOpsRoutes(db, storage, config, notifier, triggerDocsRebuild));
+  app.use('/api', createOpsRoutes(db, storage, config, notifier, triggerDocsRebuild, secretBox));
   app.use('/api', createExtraRoutes(db, config, notifier, triggerDocsRebuild));
+  app.use('/api', createServerRoutes(db, storage, config, triggerDocsRebuild, secretBox));
 
   // Public RSS Feed (#9)
   app.get('/rss.xml', (_req, res) => {

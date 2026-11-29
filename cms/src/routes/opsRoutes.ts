@@ -14,6 +14,7 @@ import {
   type AuthedRequest,
 } from '../middleware/security.js';
 import {recordAudit} from '../services/audit.js';
+import type {SecretBox} from '../services/crypto.js';
 import type {AppriseNotifier} from '../services/notifier.js';
 import type {StorageService} from '../services/storage.js';
 
@@ -54,6 +55,7 @@ export function createOpsRoutes(
   config: AppConfig,
   notifier?: AppriseNotifier,
   onDocsChanged?: () => void,
+  secretBox?: SecretBox,
 ): Router {
   const router = Router();
 
@@ -624,7 +626,7 @@ export function createOpsRoutes(
 
   // --- Automated SQLite + Docs Backup (Admin only) ---
   async function createBackupArchive(destPath: string): Promise<number> {
-    const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solarph-bkp-'));
+    const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'docscms-bkp-'));
     try {
       const dbSnap = path.join(stageDir, 'cms.db');
       // Escape single quotes safely for SQLite VACUUM INTO
@@ -669,7 +671,7 @@ export function createOpsRoutes(
     try {
       fs.mkdirSync(backupsDir, {recursive: true});
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      const filename = `solarph-backup-${stamp}.tar.gz`;
+      const filename = `docscms-backup-${stamp}.tar.gz`;
       const destPath = path.join(backupsDir, filename);
       const sizeBytes = await createBackupArchive(destPath);
       recordAudit(
@@ -691,12 +693,12 @@ export function createOpsRoutes(
   router.get('/backups/download', requireRoles('admin'), async (req: AuthedRequest, res) => {
     const tmpFile = path.join(
       os.tmpdir(),
-      `solarph-backup-${Date.now()}.tar.gz`,
+      `docscms-backup-${Date.now()}.tar.gz`,
     );
     try {
       await createBackupArchive(tmpFile);
       recordAudit(db, req.user, 'backup.download', 'backup', 'live', 'Downloaded full backup');
-      res.download(tmpFile, `solarph-backup-${new Date().toISOString().slice(0, 10)}.tar.gz`, () => {
+      res.download(tmpFile, `docscms-backup-${new Date().toISOString().slice(0, 10)}.tar.gz`, () => {
         fs.rmSync(tmpFile, {force: true});
       });
     } catch (err) {
@@ -768,6 +770,29 @@ export function createOpsRoutes(
     `);
     for (const [key, value] of Object.entries(body)) {
       if (!/^[a-z0-9_-]{1,40}$/i.test(key)) continue;
+      if (key === 'apprise' && value && typeof value === 'object' && secretBox) {
+        const ap = {...(value as Record<string, unknown>)};
+        if (typeof ap.urls === 'string') {
+          if (ap.urls === '••••••••') {
+            // Preserve existing encrypted URLs when masked placeholder submitted
+            const existingRow = db
+              .prepare("SELECT value_json FROM cms_settings WHERE key = 'apprise'")
+              .get() as {value_json: string} | undefined;
+            if (existingRow) {
+              try {
+                const prev = JSON.parse(existingRow.value_json) as {urls?: string};
+                ap.urls = prev.urls || '';
+              } catch {
+                ap.urls = '';
+              }
+            }
+          } else if (ap.urls.trim()) {
+            ap.urls = secretBox.encrypt(ap.urls.trim());
+          }
+        }
+        upsert.run(key, JSON.stringify(ap));
+        continue;
+      }
       upsert.run(key, JSON.stringify(value));
     }
 
@@ -789,15 +814,65 @@ export function createOpsRoutes(
         });
         return;
       }
-      // #11 Sync brand primary color to Docusaurus custom.css if provided
+      // #11 Sync WCAG-adaptive brand primary color + shade scale + adaptive hero text ink to custom.css
       if (b.primaryColor && /^#[0-9a-fA-F]{6}$/.test(b.primaryColor)) {
         const customCssPath = path.join(config.repoRoot, 'src', 'css', 'custom.css');
         try {
           if (fs.existsSync(customCssPath)) {
+            const hex = b.primaryColor;
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const bl = parseInt(hex.slice(5, 7), 16);
+            const adjust = (delta: number) => {
+              const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+              const rr = clamp(r + delta).toString(16).padStart(2, '0');
+              const gg = clamp(g + delta).toString(16).padStart(2, '0');
+              const bb = clamp(bl + delta).toString(16).padStart(2, '0');
+              return `#${rr}${gg}${bb}`;
+            };
+            // WCAG 2.1 relative luminance for automatic readable hero text
+            const srgb = [r, g, bl].map((c) => {
+              const v = c / 255;
+              return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            });
+            const lum = 0.2126 * srgb[0] + 0.7152 * srgb[1] + 0.0722 * srgb[2];
+            const contrastWhite = 1.05 / (lum + 0.05);
+            const contrastDark = (lum + 0.05) / 0.05;
+            const heroInk = contrastWhite >= contrastDark ? '#ffffff' : '#0f172a';
+            const heroSubInk =
+              contrastWhite >= contrastDark
+                ? 'rgba(255, 255, 255, 0.9)'
+                : 'rgba(15, 23, 42, 0.85)';
+            const heroBtnBg = contrastWhite >= contrastDark ? '#ffffff' : '#0f172a';
+            const heroBtnText = contrastWhite >= contrastDark ? '#0f172a' : '#ffffff';
+
             const css = fs.readFileSync(customCssPath, 'utf-8');
             const markerStart = '/* CMS-BRAND-START */';
             const markerEnd = '/* CMS-BRAND-END */';
-            const block = `${markerStart}\n:root { --ifm-color-primary: ${b.primaryColor}; --ifm-color-primary-dark: ${b.primaryColor}; --ifm-color-primary-darker: ${b.primaryColor}; }\n${markerEnd}`;
+            const block = `${markerStart}
+:root {
+  --ifm-color-primary: ${hex};
+  --ifm-color-primary-dark: ${adjust(-18)};
+  --ifm-color-primary-darker: ${adjust(-30)};
+  --ifm-color-primary-darkest: ${adjust(-48)};
+  --ifm-color-primary-light: ${adjust(18)};
+  --ifm-color-primary-lighter: ${adjust(32)};
+  --ifm-color-primary-lightest: ${adjust(52)};
+  --cms-hero-text: ${heroInk};
+  --cms-hero-subtext: ${heroSubInk};
+  --cms-hero-btn-bg: ${heroBtnBg};
+  --cms-hero-btn-text: ${heroBtnText};
+}
+[data-theme='dark'] {
+  --ifm-color-primary: ${adjust(26)};
+  --ifm-color-primary-dark: ${hex};
+  --ifm-color-primary-darker: ${adjust(-16)};
+  --ifm-color-primary-darkest: ${adjust(-32)};
+  --ifm-color-primary-light: ${adjust(44)};
+  --ifm-color-primary-lighter: ${adjust(58)};
+  --ifm-color-primary-lightest: ${adjust(74)};
+}
+${markerEnd}`;
             const startIdx = css.indexOf(markerStart);
             const endIdx = css.indexOf(markerEnd);
             const nextCss =
@@ -808,6 +883,27 @@ export function createOpsRoutes(
           }
         } catch {
           // Do not fail branding save if custom.css is read-only
+        }
+      }
+      // #5 Sync Custom CSS overrides to Docusaurus custom.css if provided
+      if (typeof b.customCss === 'string') {
+        const customCssPath = path.join(config.repoRoot, 'src', 'css', 'custom.css');
+        try {
+          if (fs.existsSync(customCssPath)) {
+            const css = fs.readFileSync(customCssPath, 'utf-8');
+            const cStart = '/* CMS-CUSTOM-CSS-START */';
+            const cEnd = '/* CMS-CUSTOM-CSS-END */';
+            const block = `${cStart}\n${b.customCss.trim()}\n${cEnd}`;
+            const sIdx = css.indexOf(cStart);
+            const eIdx = css.indexOf(cEnd);
+            const nextCss =
+              sIdx !== -1 && eIdx !== -1 && eIdx > sIdx
+                ? `${css.slice(0, sIdx)}${block}${css.slice(eIdx + cEnd.length)}`
+                : `${css.trimEnd()}\n\n${block}\n`;
+            fs.writeFileSync(customCssPath, nextCss, 'utf-8');
+          }
+        } catch {
+          // ignore if custom.css is read-only
         }
       }
       onDocsChanged?.();
@@ -825,7 +921,7 @@ export function createOpsRoutes(
         return;
       }
       const result = await notifier.send(
-        'SolarPH CMS Test Notification',
+        'Docusaurus CMS Test Notification',
         'Apprise notifications are connected and working.',
         'success',
         true,
