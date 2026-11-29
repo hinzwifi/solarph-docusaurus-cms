@@ -8,6 +8,8 @@ import {
   type PostSyncRecord,
 } from './docusaurusSync.js';
 import type {StorageService} from './storage.js';
+import type {AppriseNotifier} from './notifier.js';
+import {pollDueWatchers} from './watcherService.js';
 
 interface ScheduleRow {
   id: number;
@@ -70,6 +72,7 @@ export class ContentScheduler {
   private readonly dbPath?: string;
   private readonly repoRoot?: string;
   private readonly storage?: StorageService;
+  private readonly notifier?: AppriseNotifier;
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private lastBackupDay = '';
@@ -81,6 +84,7 @@ export class ContentScheduler {
     dbPath?: string,
     repoRoot?: string,
     storage?: StorageService,
+    notifier?: AppriseNotifier,
   ) {
     this.db = db;
     this.docsDir = docsDir;
@@ -88,6 +92,7 @@ export class ContentScheduler {
     this.dbPath = dbPath;
     this.repoRoot = repoRoot;
     this.storage = storage;
+    this.notifier = notifier;
   }
 
   start(intervalMs = 30000): void {
@@ -193,6 +198,7 @@ export class ContentScheduler {
     }
 
     this.maybeRunDailyBackup();
+    void pollDueWatchers(this.db, this.notifier).catch(() => {});
 
     return executed;
   }

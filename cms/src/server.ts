@@ -20,6 +20,7 @@ import {createMediaRoutes} from './routes/mediaRoutes.js';
 import {createOpsRoutes} from './routes/opsRoutes.js';
 import {createScheduleRoutes} from './routes/scheduleRoutes.js';
 import {applySavedStorageConfig, createServerRoutes} from './routes/serverRoutes.js';
+import {createWatcherRoutes} from './routes/watcherRoutes.js';
 import {purgeExpiredSessions} from './services/auth.js';
 import {DocusaurusBuilder} from './services/docusaurusBuilder.js';
 import {importExistingDocs} from './services/docusaurusSync.js';
@@ -57,6 +58,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     config.dbPath,
     config.repoRoot,
     storage,
+    notifier,
   );
 
   // Import existing Docusaurus markdown/MDX files into SQLite on startup
@@ -131,6 +133,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   app.use('/api', createOpsRoutes(db, storage, config, notifier, triggerDocsRebuild, secretBox));
   app.use('/api', createExtraRoutes(db, config, notifier, triggerDocsRebuild));
   app.use('/api', createServerRoutes(db, storage, config, triggerDocsRebuild, secretBox));
+  app.use('/api', createWatcherRoutes(db, storage, notifier));
 
   // Public RSS Feed (#9)
   app.get('/rss.xml', (_req, res) => {

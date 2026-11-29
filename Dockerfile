@@ -43,6 +43,10 @@ RUN npm run build
 # Stage 2: Minimal production runtime
 FROM node:24-slim AS runner
 
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git ca-certificates tesseract-ocr tesseract-ocr-eng && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 ENV NODE_ENV=production
 ENV CMS_PORT=4000

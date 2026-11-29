@@ -210,6 +210,68 @@ export interface BrokenLinkIssue {
   target: string;
 }
 
+export interface WatcherItem {
+  id: number;
+  slug: string;
+  name: string;
+  group_slug: string;
+  source_url: string;
+  display_url: string;
+  extractor_type: 'json_path' | 'html_regex' | 'html_image_ocr' | 'manual';
+  value_selector: string;
+  fallback_selector: string;
+  period_selector: string;
+  prefix: string;
+  suffix: string;
+  decimals: number;
+  min_value: number | null;
+  max_value: number | null;
+  require_review: number;
+  poll_interval_hours: number;
+  current_value: number | null;
+  previous_value: number | null;
+  current_period: string;
+  status: 'active' | 'needs_attention' | 'paused';
+  last_checked_at: string | null;
+  last_error: string;
+  history_count?: number;
+  pending_reviews?: number;
+}
+
+export interface WatcherHistoryItem {
+  id: number;
+  watcher_id: number;
+  period_label: string;
+  numeric_value: number;
+  proof_url: string;
+  notes: string;
+  recorded_at: string;
+}
+
+export interface WatcherReviewItem {
+  id: number;
+  watcher_id: number;
+  watcher_name: string;
+  watcher_slug: string;
+  prefix: string;
+  suffix: string;
+  candidate_value: number | null;
+  candidate_period: string;
+  asset_url: string;
+  raw_ocr_text: string;
+  status: string;
+  created_at: string;
+}
+
+export interface WatcherRequestItem {
+  id: number;
+  provider_name: string;
+  website_url: string;
+  notes: string;
+  status: 'pending' | 'added' | 'dismissed';
+  created_at: string;
+}
+
 export interface AuditLogItem {
   id: number;
   actor_username: string;
@@ -680,4 +742,59 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({response, challenge}),
     }),
+
+  // Live Watchers & Rate History
+  listWatchers: () => request<{watchers: WatcherItem[]}>('/watchers'),
+  createWatcher: (payload: Record<string, unknown>) =>
+    request<{watcher: WatcherItem}>('/watchers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateWatcher: (id: number, payload: Record<string, unknown>) =>
+    request<{watcher: WatcherItem}>(`/watchers/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteWatcher: (id: number) =>
+    request<{ok: boolean}>(`/watchers/${id}`, {method: 'DELETE'}),
+  pollWatcherNow: (id: number) =>
+    request<{ok: boolean; detail: string; reviewQueued?: boolean}>(`/watchers/${id}/poll`, {
+      method: 'POST',
+    }),
+  listWatcherHistory: (id: number) =>
+    request<{history: WatcherHistoryItem[]}>(`/watchers/${id}/history`),
+  addWatcherHistory: (id: number, payload: Record<string, unknown>) =>
+    request<{ok: boolean}>(`/watchers/${id}/history`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteWatcherHistory: (id: number, histId: number) =>
+    request<{ok: boolean}>(`/watchers/${id}/history/${histId}`, {method: 'DELETE'}),
+  ocrUploadPoster: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<{
+      imageUrl: string;
+      rawText: string;
+      ocrError: string;
+      suggestedValue: number | null;
+      suggestedPeriod: string;
+    }>('/watchers/ocr-upload', {method: 'POST', body: fd});
+  },
+  listWatcherReviews: () => request<{reviews: WatcherReviewItem[]}>('/watcher-reviews'),
+  approveWatcherReview: (id: number, payload: Record<string, unknown>) =>
+    request<{ok: boolean}>(`/watcher-reviews/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  dismissWatcherReview: (id: number) =>
+    request<{ok: boolean}>(`/watcher-reviews/${id}/dismiss`, {method: 'POST'}),
+  listWatcherRequests: () => request<{requests: WatcherRequestItem[]}>('/watcher-requests'),
+  updateWatcherRequest: (id: number, status: 'pending' | 'added' | 'dismissed') =>
+    request<{ok: boolean}>(`/watcher-requests/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({status}),
+    }),
+  deleteWatcherRequest: (id: number) =>
+    request<{ok: boolean}>(`/watcher-requests/${id}`, {method: 'DELETE'}),
 };

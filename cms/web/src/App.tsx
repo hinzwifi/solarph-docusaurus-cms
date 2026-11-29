@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Moon,
   Plus,
+  Radio,
   Search,
   Settings,
   Shield,
@@ -42,10 +43,12 @@ import GovernancePage from './pages/GovernancePage';
 import HomepageEditorPage from './pages/HomepageEditorPage';
 import MediaPage from './pages/MediaPage';
 import OperationsPage from './pages/OperationsPage';
+import WatchersPage from './pages/WatchersPage';
 
 type NavTab =
   | 'content'
   | 'homepage'
+  | 'watchers'
   | 'approvals'
   | 'media'
   | 'schedules'
@@ -479,6 +482,12 @@ export default function App() {
       label: 'Homepage',
       icon: <Home size={16} />,
       roles: ['admin'],
+    },
+    {
+      id: 'watchers',
+      label: 'Live Watchers',
+      icon: <Radio size={16} />,
+      roles: ['admin', 'moderator'],
     },
     {
       id: 'approvals',
@@ -1180,6 +1189,8 @@ export default function App() {
             </div>
           ) : tab === 'homepage' ? (
             <HomepageEditorPage />
+          ) : tab === 'watchers' ? (
+            <WatchersPage />
           ) : tab === 'media' ? (
             <MediaPage user={user} />
           ) : tab === 'approvals' || tab === 'users' || tab === 'permissions' ? (

@@ -301,6 +301,72 @@ export function initDatabase(dbPath: string): DbClient {
       name TEXT NOT NULL DEFAULT 'Passkey',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS watchers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      group_slug TEXT NOT NULL DEFAULT 'default',
+      source_url TEXT NOT NULL DEFAULT '',
+      display_url TEXT NOT NULL DEFAULT '',
+      extractor_type TEXT NOT NULL DEFAULT 'manual'
+        CHECK(extractor_type IN ('json_path', 'html_regex', 'html_image_ocr', 'manual')),
+      value_selector TEXT NOT NULL DEFAULT '',
+      fallback_selector TEXT NOT NULL DEFAULT '',
+      period_selector TEXT NOT NULL DEFAULT '',
+      prefix TEXT NOT NULL DEFAULT '',
+      suffix TEXT NOT NULL DEFAULT '',
+      decimals INTEGER NOT NULL DEFAULT 2,
+      min_value REAL,
+      max_value REAL,
+      require_review INTEGER NOT NULL DEFAULT 0,
+      poll_interval_hours INTEGER NOT NULL DEFAULT 24,
+      last_seen_asset_url TEXT NOT NULL DEFAULT '',
+      current_value REAL,
+      previous_value REAL,
+      current_period TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active'
+        CHECK(status IN ('active', 'needs_attention', 'paused')),
+      last_checked_at TEXT,
+      last_error TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS watcher_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      watcher_id INTEGER NOT NULL REFERENCES watchers(id) ON DELETE CASCADE,
+      period_label TEXT NOT NULL,
+      numeric_value REAL NOT NULL,
+      proof_url TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      recorded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(watcher_id, period_label)
+    );
+    CREATE INDEX IF NOT EXISTS idx_watcher_history_wid ON watcher_history(watcher_id, period_label);
+
+    CREATE TABLE IF NOT EXISTS watcher_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      watcher_id INTEGER NOT NULL REFERENCES watchers(id) ON DELETE CASCADE,
+      candidate_value REAL,
+      candidate_period TEXT NOT NULL DEFAULT '',
+      asset_url TEXT NOT NULL DEFAULT '',
+      raw_ocr_text TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending', 'approved', 'dismissed')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS watcher_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      provider_name TEXT NOT NULL,
+      website_url TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      requester_ip TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending', 'added', 'dismissed')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   // Safe additive migrations for existing SQLite databases

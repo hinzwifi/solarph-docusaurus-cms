@@ -502,7 +502,68 @@ async function runTests() {
     });
     assert.equal(blockedReg.status, 403);
 
-    console.log('ALL 14 WHITELABEL CMS, 2FA, PASSKEY, S3, GIT, AI, PROXY, CSP, SSRF & SECURITY TESTS PASSED!');
+    // 15. Live Watchers, Rate History, SSRF guard & Community Requests
+    const badWatcher = await apiFetch(
+      '/watchers',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Bad SSRF',
+          slug: 'bad-ssrf',
+          source_url: 'http://169.254.169.254/latest/meta-data',
+          extractor_type: 'json_path',
+        }),
+      },
+      modToken,
+    );
+    assert.equal(badWatcher.status, 400);
+
+    const wCreate = await apiFetch(
+      '/watchers',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Iligan Light',
+          slug: 'iligan-light',
+          group_slug: 'ph-grid-rates',
+          extractor_type: 'manual',
+          prefix: '₱',
+          suffix: '/kWh',
+          decimals: 4,
+        }),
+      },
+      modToken,
+    );
+    assert.equal(wCreate.status, 201);
+    const wId = wCreate.body.watcher.id as number;
+
+    await apiFetch(
+      `/watchers/${wId}/history`,
+      {method: 'POST', body: JSON.stringify({period_label: '2026-10', numeric_value: 14.1894})},
+      modToken,
+    );
+    await apiFetch(
+      `/watchers/${wId}/history`,
+      {method: 'POST', body: JSON.stringify({period_label: '2026-11', numeric_value: 13.9845})},
+      modToken,
+    );
+
+    const pubWatchers = await apiFetch('/public/watchers?slug=iligan-light');
+    assert.equal(pubWatchers.status, 200);
+    assert.equal(pubWatchers.body.watchers[0].current_value, 13.9845);
+    assert.equal(pubWatchers.body.watchers[0].delta, -0.2049);
+    assert.equal(pubWatchers.body.watchers[0].history.length, 2);
+
+    const reqSub = await apiFetch('/public/watchers/request', {
+      method: 'POST',
+      body: JSON.stringify({provider_name: 'VECO', website_url: 'https://visayanelectric.com'}),
+    });
+    assert.equal(reqSub.status, 201);
+    const reqList = await apiFetch('/watcher-requests', {}, modToken);
+    assert.equal(reqList.status, 200);
+    assert.ok(reqList.body.requests.length >= 1);
+
+    console.log('ALL 15 WHITELABEL CMS, WATCHERS, OCR, 2FA, PASSKEY, S3, GIT, AI, PROXY & SECURITY TESTS PASSED!');
   } finally {
     server.close();
     instance.close();
