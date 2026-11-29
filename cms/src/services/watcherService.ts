@@ -446,24 +446,65 @@ export async function pollWatcher(
       return {ok: true, detail: `Extracted ${watcher.prefix}${num}${watcher.suffix} (${period}).`};
     }
 
-    // 3. HTML Image Link + Lightweight Tesseract OCR (e.g. LANECO WordPress/Elementor)
+    // 3. HTML Image Link + Lightweight Tesseract OCR (1-step like LANECO, or 2-step WordPress archive like ZANECO)
     if (watcher.extractor_type === 'html_image_ocr') {
-      const imgLinks: string[] = [];
-      const hrefRegex = /href=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi;
-      let m: RegExpExecArray | null;
-      while ((m = hrefRegex.exec(bodyText.slice(0, 250_000))) !== null) {
-        if (m[1] && !imgLinks.includes(m[1])) {
-          imgLinks.push(m[1]);
+      const collectImageUrls = (html: string): string[] => {
+        const found: string[] = [];
+        const bounded = html.slice(0, 250_000);
+        const patterns = [
+          /href=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi,
+          /<img[^>]+src=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi,
+        ];
+        const skipRe = /(?:logo|icon|favicon|avatar|gravatar|emoji|150x150|100x100|32x32)/i;
+        for (const re of patterns) {
+          let match: RegExpExecArray | null;
+          while ((match = re.exec(bounded)) !== null) {
+            const url = match[1];
+            if (url && !skipRe.test(url) && !found.includes(url)) {
+              found.push(url);
+            }
+          }
         }
-      }
-      if (imgLinks.length === 0) {
-        throw new Error('No valid .jpg/.png/.webp image links found on the page.');
+        return found;
+      };
+
+      let targetHtml = bodyText;
+      let contextText = '';
+      // Detect 2-step WordPress / blog archive pages (e.g. ZANECO power-rate-update category)
+      const directHrefImgs: string[] = [];
+      const directHrefRe = /href=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi;
+      let dm: RegExpExecArray | null;
+      while ((dm = directHrefRe.exec(bodyText.slice(0, 250_000))) !== null) {
+        if (dm[1]) directHrefImgs.push(dm[1]);
       }
 
-      // Prefer the newest valid image link (by YYYY/MM path if present, else last link)
+      if (directHrefImgs.length === 0) {
+        const postLinkMatch =
+          /<h2[^>]*entry-title[^>]*>[\s\S]{0,200}?<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*>([^<]+)<\/a>/i.exec(
+            bodyText.slice(0, 250_000),
+          ) ||
+          /<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]+rel=["']bookmark["'][^>]*>([^<]+)<\/a>/i.exec(
+            bodyText.slice(0, 250_000),
+          );
+        if (postLinkMatch?.[1]) {
+          const postUrl = postLinkMatch[1];
+          const postTitle = postLinkMatch[2] || '';
+          const postBuf = await safeFetchBuffer(postUrl);
+          targetHtml = postBuf.toString('utf-8');
+          contextText = `${postUrl}\n${postTitle}\n`;
+        }
+      }
+
+      const imgLinks = collectImageUrls(targetHtml);
+      if (imgLinks.length === 0) {
+        throw new Error('No valid .jpg/.png/.webp image links found on the page (or latest post).');
+      }
+
+      // Prefer wp-content/uploads and newest YYYY/MM path if present
       const scored = imgLinks.map((u, idx) => {
         const ym = /\/(20\d{2})\/(\d{2})\//.exec(u);
-        const score = ym ? Number(ym[1]) * 100 + Number(ym[2]) : idx;
+        const wpBoost = u.includes('/wp-content/uploads/') ? 1000000 : 0;
+        const score = wpBoost + (ym ? Number(ym[1]) * 100 + Number(ym[2]) : idx);
         return {url: u, score, idx};
       });
       scored.sort((a, b) => b.score - a.score || b.idx - a.idx);
@@ -486,7 +527,7 @@ export async function pollWatcher(
           )
         : null;
       const period = extractPeriodFromText(
-        `${newestImageUrl}\n${ocr.text}`,
+        `${contextText}${newestImageUrl}\n${ocr.text}`,
         watcher.period_selector,
       );
 

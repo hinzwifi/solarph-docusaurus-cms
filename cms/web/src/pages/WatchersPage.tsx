@@ -72,6 +72,23 @@ const PRESETS = {
     max_value: '35',
     require_review: true,
   },
+  zaneco: {
+    name: 'ZANECO Residential',
+    slug: 'zaneco',
+    group_slug: 'ph-grid-rates',
+    source_url: 'https://zaneco.ph/category/rates/power-rate-update/',
+    display_url: 'https://zaneco.ph/category/rates/power-rate-update/',
+    extractor_type: 'html_image_ocr' as const,
+    value_selector: '(?:residential|total)[\\s\\S]{0,100}?([0-9]{1,2}\\.[0-9]{2,4})',
+    fallback_selector: '\\b([0-9]{1,2}\\.[0-9]{4})\\b',
+    period_selector: '',
+    prefix: '₱',
+    suffix: '/kWh',
+    decimals: 4,
+    min_value: '5',
+    max_value: '35',
+    require_review: true,
+  },
 };
 
 export default function WatchersPage() {
@@ -283,7 +300,8 @@ export default function WatchersPage() {
                   <option value="">Load Starter Preset...</option>
                   <option value="iligan">Iligan Light (JSON API)</option>
                   <option value="meralco">Meralco (Drupal HTML Regex)</option>
-                  <option value="laneco">LANECO (Image OCR + Double-Check)</option>
+                  <option value="laneco">LANECO (1-Step Image OCR + Double-Check)</option>
+                  <option value="zaneco">ZANECO (2-Step Archive + Image OCR + Double-Check)</option>
                 </select>
                 {editId && (
                   <button type="button" className="btn btnSm" onClick={resetForm}>
