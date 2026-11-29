@@ -451,19 +451,31 @@ export async function pollWatcher(
       const collectImageUrls = (html: string): string[] => {
         const found: string[] = [];
         const bounded = html.slice(0, 250_000);
+        // Prefer main post content (<article> / wp-block-image / entry-content) over site header/sidebar images
+        const articleMatch = /<article[\s\S]*?<\/article>/i.exec(bounded);
+        const searchZones = articleMatch ? [articleMatch[0], bounded] : [bounded];
         const patterns = [
+          // WordPress Smush / Rocket / LiteSpeed lazy-loaded images (data-src / data-lazy-src / data-original)
+          /<img[^>]+data-(?:lazy-)?src=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi,
+          /<img[^>]+data-original=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi,
+          // Direct image links (e.g. LANECO)
           /href=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi,
+          // Standard img src
           /<img[^>]+src=["'](https?:\/\/[^"']+\.(?:jpe?g|png|webp))(?:\?[^"']*)?["']/gi,
         ];
-        const skipRe = /(?:logo|icon|favicon|avatar|gravatar|emoji|150x150|100x100|32x32)/i;
-        for (const re of patterns) {
-          let match: RegExpExecArray | null;
-          while ((match = re.exec(bounded)) !== null) {
-            const url = match[1];
-            if (url && !skipRe.test(url) && !found.includes(url)) {
-              found.push(url);
+        const skipRe = /(?:logo|icon|favicon|avatar|gravatar|emoji|banner|header|footer|150x150|100x100|32x32)/i;
+        for (const zone of searchZones) {
+          for (const re of patterns) {
+            re.lastIndex = 0;
+            let match: RegExpExecArray | null;
+            while ((match = re.exec(zone)) !== null) {
+              const url = match[1];
+              if (url && !skipRe.test(url) && !found.includes(url)) {
+                found.push(url);
+              }
             }
           }
+          if (found.length > 0) break;
         }
         return found;
       };
@@ -500,11 +512,12 @@ export async function pollWatcher(
         throw new Error('No valid .jpg/.png/.webp image links found on the page (or latest post).');
       }
 
-      // Prefer wp-content/uploads and newest YYYY/MM path if present
+      // Prefer rate-named uploads, wp-content/uploads, and newest YYYY/MM path
       const scored = imgLinks.map((u, idx) => {
         const ym = /\/(20\d{2})\/(\d{2})\//.exec(u);
-        const wpBoost = u.includes('/wp-content/uploads/') ? 1000000 : 0;
-        const score = wpBoost + (ym ? Number(ym[1]) * 100 + Number(ym[2]) : idx);
+        const wpBoost = u.includes('/wp-content/uploads/') ? 1_000_000 : 0;
+        const rateBoost = /(?:rate|bill|kwh|power|tariff)/i.test(u) ? 500_000 : 0;
+        const score = wpBoost + rateBoost + (ym ? Number(ym[1]) * 100 + Number(ym[2]) : idx);
         return {url: u, score, idx};
       });
       scored.sort((a, b) => b.score - a.score || b.idx - a.idx);
