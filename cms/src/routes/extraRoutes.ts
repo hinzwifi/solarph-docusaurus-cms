@@ -233,7 +233,7 @@ export function createExtraRoutes(
         return;
       }
 
-      const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solarph-restore-'));
+      const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'docscms-restore-'));
       try {
         await execFileAsync('tar', ['-xzf', archivePath, '-C', stageDir]);
         const restoredDocs = path.join(stageDir, path.basename(config.docsDir));
@@ -345,7 +345,7 @@ export function createExtraRoutes(
       .all();
     res.json({
       version: 'https://jsonfeed.org/version/1.1',
-      title: 'SolarPH Handbook Feed',
+      title: 'Docs Hub Feed',
       items,
     });
   });
@@ -656,10 +656,147 @@ export function createExtraRoutes(
     res.json({ok: true});
   });
 
+  // --- #4 Reusable Content Snippets / Shortcodes ---
+  router.get('/snippets', requireAuth, (_req, res) => {
+    const snippets = db
+      .prepare('SELECT * FROM snippets ORDER BY name ASC, id DESC')
+      .all();
+    res.json({snippets});
+  });
+
+  router.post('/snippets', requireRoles('admin', 'moderator'), (req: AuthedRequest, res) => {
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    const rawSlug = String(req.body?.slug || name)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64);
+    const description = String(req.body?.description || '').trim().slice(0, 300);
+    const contentMdx = String(req.body?.content_mdx || '').trim();
+    if (!name || !rawSlug || !contentMdx) {
+      res.status(400).json({error: 'Name, slug, and snippet content are required.'});
+      return;
+    }
+    try {
+      const info = db
+        .prepare(
+          'INSERT INTO snippets (slug, name, description, content_mdx) VALUES (?, ?, ?, ?)',
+        )
+        .run(rawSlug, name, description, contentMdx);
+      const snippet = db
+        .prepare('SELECT * FROM snippets WHERE id = ?')
+        .get(Number(info.lastInsertRowid));
+      recordAudit(db, req.user, 'snippet.create', 'snippet', rawSlug, `Created snippet "${name}"`);
+      res.status(201).json({snippet});
+    } catch {
+      res.status(409).json({error: `Snippet slug "${rawSlug}" already exists.`});
+    }
+  });
+
+  router.put('/snippets/:id', requireRoles('admin', 'moderator'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    const description = String(req.body?.description || '').trim().slice(0, 300);
+    const contentMdx = String(req.body?.content_mdx || '').trim();
+    if (!name || !contentMdx) {
+      res.status(400).json({error: 'Name and content are required.'});
+      return;
+    }
+    const result = db
+      .prepare(
+        "UPDATE snippets SET name = ?, description = ?, content_mdx = ?, updated_at = datetime('now') WHERE id = ?",
+      )
+      .run(name, description, contentMdx, id);
+    if (result.changes === 0) {
+      res.status(404).json({error: 'Snippet not found.'});
+      return;
+    }
+    const snippet = db.prepare('SELECT * FROM snippets WHERE id = ?').get(id);
+    recordAudit(db, req.user, 'snippet.update', 'snippet', id, `Updated snippet "${name}"`);
+    res.json({snippet});
+  });
+
+  router.delete('/snippets/:id', requireRoles('admin', 'moderator'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    db.prepare('DELETE FROM snippets WHERE id = ?').run(id);
+    recordAudit(db, req.user, 'snippet.delete', 'snippet', id, 'Deleted snippet');
+    res.json({ok: true});
+  });
+
+  // --- #9 Glossary / Technical Term Tooltips ---
+  router.get('/public/glossary', (_req, res) => {
+    const terms = db
+      .prepare('SELECT id, term, definition, category, url FROM glossary_terms ORDER BY term ASC')
+      .all();
+    res.json({terms});
+  });
+
+  router.get('/glossary', requireAuth, (_req, res) => {
+    const terms = db
+      .prepare('SELECT * FROM glossary_terms ORDER BY term ASC')
+      .all();
+    res.json({terms});
+  });
+
+  router.post('/glossary', requireRoles('admin', 'moderator'), (req: AuthedRequest, res) => {
+    const term = String(req.body?.term || '').trim().slice(0, 80);
+    const definition = String(req.body?.definition || '').trim().slice(0, 600);
+    const category = String(req.body?.category || 'General').trim().slice(0, 60) || 'General';
+    const url = String(req.body?.url || '').trim().slice(0, 240);
+    if (!term || !definition) {
+      res.status(400).json({error: 'Term and definition are required.'});
+      return;
+    }
+    try {
+      const info = db
+        .prepare(
+          'INSERT INTO glossary_terms (term, definition, category, url) VALUES (?, ?, ?, ?)',
+        )
+        .run(term, definition, category, url);
+      const created = db
+        .prepare('SELECT * FROM glossary_terms WHERE id = ?')
+        .get(Number(info.lastInsertRowid));
+      recordAudit(db, req.user, 'glossary.create', 'glossary', term, `Added glossary term "${term}"`);
+      res.status(201).json({term: created});
+    } catch {
+      res.status(409).json({error: `Glossary term "${term}" already exists.`});
+    }
+  });
+
+  router.put('/glossary/:id', requireRoles('admin', 'moderator'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const term = String(req.body?.term || '').trim().slice(0, 80);
+    const definition = String(req.body?.definition || '').trim().slice(0, 600);
+    const category = String(req.body?.category || 'General').trim().slice(0, 60) || 'General';
+    const url = String(req.body?.url || '').trim().slice(0, 240);
+    if (!term || !definition) {
+      res.status(400).json({error: 'Term and definition are required.'});
+      return;
+    }
+    const result = db
+      .prepare(
+        "UPDATE glossary_terms SET term = ?, definition = ?, category = ?, url = ?, updated_at = datetime('now') WHERE id = ?",
+      )
+      .run(term, definition, category, url, id);
+    if (result.changes === 0) {
+      res.status(404).json({error: 'Glossary term not found.'});
+      return;
+    }
+    res.json({term: db.prepare('SELECT * FROM glossary_terms WHERE id = ?').get(id)});
+  });
+
+  router.delete('/glossary/:id', requireRoles('admin', 'moderator'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    db.prepare('DELETE FROM glossary_terms WHERE id = ?').run(id);
+    recordAudit(db, req.user, 'glossary.delete', 'glossary', id, 'Deleted glossary term');
+    res.json({ok: true});
+  });
+
   return router;
 }
 
-export function buildRssXml(db: DbClient, siteTitle = 'SolarPH Handbook'): string {
+export function buildRssXml(db: DbClient, siteTitle = 'Docs Hub'): string {
   const posts = db
     .prepare(
       `

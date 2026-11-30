@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React, {useMemo, useState} from 'react';
 
 interface DiffLine {
   type: 'same' | 'add' | 'remove';
@@ -72,6 +72,7 @@ export default function DiffViewer({
   beforeText,
   afterText,
 }: Props) {
+  const [mode, setMode] = useState<'side' | 'unified'>('side');
   const lines = useMemo(
     () => computeLineDiff(beforeText || '', afterText || ''),
     [beforeText, afterText],
@@ -80,17 +81,102 @@ export default function DiffViewer({
   const added = lines.filter((l) => l.type === 'add').length;
   const removed = lines.filter((l) => l.type === 'remove').length;
 
+  const sideRows = useMemo(() => {
+    const rows: {left?: DiffLine; right?: DiffLine}[] = [];
+    let i = 0;
+    while (i < lines.length) {
+      const cur = lines[i];
+      if (cur.type === 'same') {
+        rows.push({left: cur, right: cur});
+        i++;
+      } else if (cur.type === 'remove' && lines[i + 1]?.type === 'add') {
+        rows.push({left: cur, right: lines[i + 1]});
+        i += 2;
+      } else if (cur.type === 'remove') {
+        rows.push({left: cur});
+        i++;
+      } else {
+        rows.push({right: cur});
+        i++;
+      }
+    }
+    return rows;
+  }, [lines]);
+
   return (
     <div className="editorPane">
       <div className="editorToolbar rowBetween">
         <span style={{fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)'}}>
           Diff: {beforeLabel} → {afterLabel}
         </span>
-        <span className="num" style={{fontSize: '0.78rem', fontWeight: 600}}>
-          <span style={{color: 'var(--success)', marginRight: '0.5rem'}}>+{added}</span>
-          <span style={{color: 'var(--danger)'}}>-{removed}</span>
-        </span>
+        <div className="toolbar" style={{gap: '0.4rem'}}>
+          <span className="num" style={{fontSize: '0.78rem', fontWeight: 600}}>
+            <span style={{color: 'var(--success)', marginRight: '0.5rem'}}>+{added}</span>
+            <span style={{color: 'var(--danger)'}}>-{removed}</span>
+          </span>
+          <button
+            type="button"
+            className={`btn btnSm ${mode === 'side' ? 'btnPrimary' : ''}`}
+            onClick={() => setMode('side')}
+          >
+            Side-by-Side
+          </button>
+          <button
+            type="button"
+            className={`btn btnSm ${mode === 'unified' ? 'btnPrimary' : ''}`}
+            onClick={() => setMode('unified')}
+          >
+            Unified
+          </button>
+        </div>
       </div>
+      {mode === 'side' ? (
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.78rem',
+            maxHeight: '360px',
+            overflowY: 'auto',
+          }}
+        >
+          {sideRows.map((row, idx) => (
+            <div
+              key={idx}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                borderBottom: '1px solid rgba(148,163,184,0.1)',
+              }}
+            >
+              <div
+                style={{
+                  padding: '0.14rem 0.55rem',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  borderRight: '1px solid var(--border)',
+                  background:
+                    row.left?.type === 'remove' ? 'rgba(220,38,38,0.12)' : 'transparent',
+                  color: row.left?.type === 'remove' ? 'var(--danger)' : 'var(--text)',
+                }}
+              >
+                {row.left ? `${row.left.type === 'remove' ? '- ' : '  '}${row.left.text}` : ''}
+              </div>
+              <div
+                style={{
+                  padding: '0.14rem 0.55rem',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  background:
+                    row.right?.type === 'add' ? 'rgba(22,163,74,0.12)' : 'transparent',
+                  color: row.right?.type === 'add' ? 'var(--success)' : 'var(--text)',
+                }}
+              >
+                {row.right ? `${row.right.type === 'add' ? '+ ' : '  '}${row.right.text}` : ''}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div
         style={{
           fontFamily: 'var(--font-mono)',
@@ -126,6 +212,7 @@ export default function DiffViewer({
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

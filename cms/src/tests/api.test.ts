@@ -621,7 +621,45 @@ async function runTests() {
     assert.equal(calRes.status, 200);
     assert.ok(Array.isArray(calRes.body.events));
 
-    console.log('ALL 16 PRODUCTION + CMS + WATCHERS + SEO + ANALYTICS + SECURITY TESTS PASSED!');
+    // 17. Snippets (#4), Glossary (#9), and System Telemetry (#15)
+    const snCreate = await apiFetch(
+      '/snippets',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Safety Notice',
+          slug: 'safety-notice',
+          content_mdx: ':::warning\nTurn off main breaker before wiring.\n:::',
+        }),
+      },
+      adminToken,
+    );
+    assert.equal(snCreate.status, 201);
+    const snList = await apiFetch('/snippets', {}, adminToken);
+    assert.ok(snList.body.snippets.some((s: {slug: string}) => s.slug === 'safety-notice'));
+
+    const gCreate = await apiFetch(
+      '/glossary',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          term: 'MPPT',
+          definition: 'Maximum Power Point Tracking solar charge controller.',
+          category: 'Solar',
+        }),
+      },
+      adminToken,
+    );
+    assert.equal(gCreate.status, 201);
+    const gPub = await apiFetch('/public/glossary');
+    assert.equal(gPub.status, 200);
+    assert.ok(gPub.body.terms.some((t: {term: string}) => t.term === 'MPPT'));
+
+    const telHealth = await apiFetch('/health');
+    assert.equal(typeof telHealth.body.htmlCacheEntries, 'number');
+    assert.equal(typeof telHealth.body.activeBuildSlot, 'string');
+
+    console.log('ALL 17 PRODUCTION + LIVE PREVIEW + SNIPPETS + GLOSSARY + CALCULATORS + SECURITY TESTS PASSED!');
   } finally {
     server.close();
     instance.close();

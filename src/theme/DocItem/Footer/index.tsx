@@ -16,8 +16,20 @@ export default function FooterWrapper(props: Props): React.ReactElement {
 
   return (
     <>
+      <div className="no-print" style={{marginTop: '1.5rem', marginBottom: '0.75rem', display: 'flex', justifyContent: 'flex-end'}}>
+        <button
+          type="button"
+          className="button button--secondary button--sm"
+          onClick={() => window.print()}
+          title="Print or Save this guide as a clean PDF"
+        >
+          Print / Save as PDF
+        </button>
+      </div>
       <Footer {...props} />
-      <CmsComments postSlug={postSlug} />
+      <div className="no-print">
+        <CmsComments postSlug={postSlug} />
+      </div>
     </>
   );
 }

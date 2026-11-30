@@ -28,3 +28,32 @@
   --ifm-color-primary-lightest: #4fddbf;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
+
+/* #7 Clean Print / Save as PDF Stylesheet */
+@media print {
+  .navbar,
+  .theme-doc-sidebar-container,
+  .theme-doc-toc-desktop,
+  .theme-doc-toc-mobile,
+  .theme-doc-breadcrumbs,
+  .pagination-nav,
+  .footer,
+  .no-print {
+    display: none !important;
+  }
+  main,
+  article,
+  .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  pre,
+  blockquote,
+  table,
+  svg {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

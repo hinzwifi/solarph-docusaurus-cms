@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import SettingsToolsPanel from './SettingsToolsPanel';
 import ServerIntegrationsPanel from './ServerIntegrationsPanel';
+import SnippetsGlossaryPanel from '../components/SnippetsGlossaryPanel';
 import {evaluateBrandContrast} from '../utils/contrast';
 import {
   api,
@@ -39,6 +40,7 @@ import {
   type Post,
   type ScheduleItem,
   type SiteBranding,
+  type SystemHealth,
   type User,
 } from '../api/client';
 
@@ -58,6 +60,7 @@ export default function OperationsPage({
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
+  const [sysHealth, setSysHealth] = useState<SystemHealth | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [auditSearch, setAuditSearch] = useState('');
   const [backups, setBackups] = useState<BackupItem[]>([]);
@@ -125,7 +128,12 @@ export default function OperationsPage({
         setPosts(pRes.posts);
         if (pRes.posts[0] && !schedPostId) setSchedPostId(pRes.posts[0].id);
       } else if (section === 'analytics') {
-        setAnalytics(await api.analyticsSummary());
+        const [aRes, hRes] = await Promise.all([
+          api.analyticsSummary(),
+          api.systemHealth().catch(() => null),
+        ]);
+        setAnalytics(aRes);
+        if (hRes) setSysHealth(hRes);
       } else if (section === 'audit') {
         const res = await api.listAuditLogs(auditSearch);
         setAuditLogs(res.logs);
@@ -676,6 +684,66 @@ export default function OperationsPage({
     return (
       <div className="stack">
         {error && <div className="alertError">{error}</div>}
+        {/* #15 System & Performance Telemetry Card */}
+        {sysHealth && (
+          <div className="panel stack" style={{gap: '0.6rem'}}>
+            <div className="rowBetween">
+              <div className="toolbar">
+                <Activity size={16} />
+                <strong>System &amp; Performance Telemetry</strong>
+                <span className={`badge ${sysHealth.status === 'ok' ? 'badgePublished' : 'badgeRejected'}`}>
+                  {sysHealth.status.toUpperCase()}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={async () => {
+                  const h = await api.systemHealth().catch(() => null);
+                  if (h) setSysHealth(h);
+                }}
+              >
+                Refresh
+              </button>
+            </div>
+            <div className="statsStrip">
+              <div className="statBox">
+                <div className="statLabel">Active Build Slot</div>
+                <div className="statValue" style={{fontSize: '1.05rem'}}>
+                  <code>{sysHealth.activeBuildSlot || 'build'}</code>
+                </div>
+              </div>
+              <div className="statBox">
+                <div className="statLabel">RAM Usage (RSS)</div>
+                <div className="statValue num">{sysHealth.memoryRssMb} MB</div>
+              </div>
+              <div className="statBox">
+                <div className="statLabel">Free Disk</div>
+                <div className="statValue num">
+                  {sysHealth.freeDiskMb !== null ? `${(sysHealth.freeDiskMb / 1024).toFixed(1)} GB` : '—'}
+                </div>
+              </div>
+              <div className="statBox">
+                <div className="statLabel">SQLite DB Size</div>
+                <div className="statValue num">{sysHealth.dbSizeKb ?? 0} KB</div>
+              </div>
+              <div className="statBox">
+                <div className="statLabel">RAM Cache</div>
+                <div className="statValue num">
+                  {(sysHealth.htmlCacheEntries ?? 0) + (sysHealth.apiCacheEntries ?? 0)} items
+                </div>
+              </div>
+              <div className="statBox">
+                <div className="statLabel">Uptime</div>
+                <div className="statValue num">
+                  {sysHealth.uptimeSeconds >= 3600
+                    ? `${(sysHealth.uptimeSeconds / 3600).toFixed(1)}h`
+                    : `${Math.max(1, Math.round(sysHealth.uptimeSeconds / 60))}m`}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         {analytics && (
           <>
             <div className="statsStrip">
@@ -2080,6 +2148,7 @@ export default function OperationsPage({
             </div>
           )}
           <ServerIntegrationsPanel user={user} mode="integrations" />
+          <SnippetsGlossaryPanel user={user} />
           <SettingsToolsPanel user={user} mode="integrations" />
         </>
       )}

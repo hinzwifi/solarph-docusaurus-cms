@@ -539,7 +539,7 @@ export async function pollWatcher(
       );
 
       db.prepare(
-        "UPDATE watchers SET last_seen_asset_url = ?, last_checked_at = datetime('now'), last_error = ?, updated_at = datetime('now') WHERE id = ?",
+        "UPDATE watchers SET last_seen_asset_url = ?, last_checked_at = datetime('now'), last_error = ?, consecutive_failures = 0, updated_at = datetime('now') WHERE id = ?",
       ).run(newestImageUrl, ocr.error || '', watcher.id);
 
       // OCR always queues for Double-Check when require_review=1 or when OCR couldn't confidently read a bounded number
@@ -587,17 +587,26 @@ export async function pollWatcher(
       UPDATE watchers
       SET status = 'needs_attention',
           last_error = ?,
+          consecutive_failures = COALESCE(consecutive_failures, 0) + 1,
           last_checked_at = datetime('now'),
           updated_at = datetime('now')
       WHERE id = ?
     `,
     ).run(errMsg.slice(0, 400), watcher.id);
-    notifier?.notifyAsync(
-      'review',
-      `${watcher.name} Watcher Needs Attention`,
-      `Polling failed: ${errMsg.slice(0, 180)}`,
-      'warning',
-    );
+
+    // #13 Watcher Health Auto-Alert: escalate after 3 consecutive scrape failures (and every 6th thereafter)
+    const row = db
+      .prepare('SELECT consecutive_failures FROM watchers WHERE id = ?')
+      .get(watcher.id) as {consecutive_failures: number} | undefined;
+    const failCount = row?.consecutive_failures ?? 1;
+    if (failCount === 3 || (failCount > 3 && failCount % 6 === 0)) {
+      notifier?.notifyAsync(
+        'review',
+        `[ALERT] ${watcher.name} Failed ${failCount}x In A Row`,
+        `Utility source may have changed its HTML or API layout (${watcher.source_url}). Last error: ${errMsg.slice(0, 220)}`,
+        'warning',
+      );
+    }
     return {ok: false, detail: errMsg};
   }
 }

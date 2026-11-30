@@ -123,6 +123,20 @@ export function importExistingDocs(db: DbClient, docsDir: string): number {
   return imported;
 }
 
+let snippetLoader: ((slug: string) => string | null) | null = null;
+
+export function registerSnippetLoader(loader: (slug: string) => string | null): void {
+  snippetLoader = loader;
+}
+
+function expandSnippetsInMdx(body: string): string {
+  if (!snippetLoader || !body.includes('{{snippet:')) return body;
+  return body.replace(/\{\{\s*snippet:([a-z0-9-_]+)\s*\}\}/gi, (match, slug: string) => {
+    const resolved = snippetLoader?.(slug.toLowerCase());
+    return resolved !== null && resolved !== undefined ? resolved : match;
+  });
+}
+
 export function syncPostToDocusaurus(
   docsDir: string,
   post: PostSyncRecord,
@@ -174,7 +188,8 @@ export function syncPostToDocusaurus(
   }
   frontmatter.comments_enabled = Boolean(post.comments_enabled);
 
-  const fileContent = matter.stringify(`${post.body_mdx.trim()}\n`, frontmatter);
+  const expandedBody = expandSnippetsInMdx(post.body_mdx.trim());
+  const fileContent = matter.stringify(`${expandedBody}\n`, frontmatter);
   fs.mkdirSync(path.dirname(fullPath), {recursive: true});
   fs.writeFileSync(fullPath, fileContent, 'utf-8');
 

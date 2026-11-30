@@ -210,6 +210,44 @@ export interface BrokenLinkIssue {
   target: string;
 }
 
+export interface SnippetItem {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  content_mdx: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GlossaryItem {
+  id: number;
+  term: string;
+  definition: string;
+  category: string;
+  url: string;
+  created_at?: string;
+}
+
+export interface SystemHealth {
+  status: string;
+  dbOk: boolean;
+  dbSizeKb?: number;
+  buildReady: boolean;
+  building: boolean;
+  hasPreviousBuild: boolean;
+  activeBuildSlot?: string;
+  lastBuildDurationMs?: number | null;
+  lastBuildSuccessAt?: string | null;
+  htmlCacheEntries?: number;
+  apiCacheEntries?: number;
+  storage: string;
+  freeDiskMb: number | null;
+  memoryRssMb: number;
+  uptimeSeconds: number;
+  timestamp: string;
+}
+
 export interface WatcherItem {
   id: number;
   slug: string;
@@ -593,6 +631,33 @@ export const api = {
     request<{month: string; events: ScheduleItem[]}>(
       `/schedules/calendar?month=${encodeURIComponent(month)}`,
     ),
+  systemHealth: () => request<SystemHealth>('/health'),
+  listSnippets: () => request<{snippets: SnippetItem[]}>('/snippets'),
+  createSnippet: (payload: {name: string; slug?: string; description?: string; content_mdx: string}) =>
+    request<{snippet: SnippetItem}>('/snippets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateSnippet: (id: number, payload: {name: string; description?: string; content_mdx: string}) =>
+    request<{snippet: SnippetItem}>(`/snippets/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteSnippet: (id: number) =>
+    request<{ok: boolean}>(`/snippets/${id}`, {method: 'DELETE'}),
+  listGlossary: () => request<{terms: GlossaryItem[]}>('/glossary'),
+  createGlossaryTerm: (payload: {term: string; definition: string; category?: string; url?: string}) =>
+    request<{term: GlossaryItem}>('/glossary', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateGlossaryTerm: (id: number, payload: {term: string; definition: string; category?: string; url?: string}) =>
+    request<{term: GlossaryItem}>(`/glossary/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteGlossaryTerm: (id: number) =>
+    request<{ok: boolean}>(`/glossary/${id}`, {method: 'DELETE'}),
 
   // Extra Power Features (#2-#20)
   createPreviewToken: (postId: number) =>

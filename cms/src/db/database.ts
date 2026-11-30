@@ -456,6 +456,37 @@ export function initDatabase(dbPath: string): DbClient {
     db.exec('ALTER TABLE analytics_events ADD COLUMN results_count INTEGER NOT NULL DEFAULT 0;');
   }
 
+  // #4 Reusable Content Snippets & #9 Glossary Terms
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS snippets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      content_mdx TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS glossary_terms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      term TEXT NOT NULL UNIQUE,
+      definition TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'General',
+      url TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  // #13 Watcher consecutive failure tracking for scrape auto-alerts
+  const watcherCols = db
+    .prepare('PRAGMA table_info(watchers)')
+    .all() as {name: string}[];
+  if (watcherCols.length > 0 && !watcherCols.some((c) => c.name === 'consecutive_failures')) {
+    db.exec('ALTER TABLE watchers ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0;');
+  }
+
   seedDefaults(db);
   return db;
 }

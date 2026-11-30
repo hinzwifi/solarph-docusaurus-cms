@@ -26,7 +26,7 @@ import {createWatcherRoutes} from './routes/watcherRoutes.js';
 import {purgeExpiredSessions} from './services/auth.js';
 import {LruCache} from './services/cache.js';
 import {DocusaurusBuilder} from './services/docusaurusBuilder.js';
-import {importExistingDocs} from './services/docusaurusSync.js';
+import {importExistingDocs, registerSnippetLoader} from './services/docusaurusSync.js';
 import {logEvent, requestLoggerMiddleware} from './services/logger.js';
 import {AppriseNotifier} from './services/notifier.js';
 import {clearOgImageCache, generateOgImagePng} from './services/ogService.js';
@@ -135,6 +135,16 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   );
 
   // Import existing Docusaurus markdown/MDX files into SQLite on startup
+  registerSnippetLoader((slug: string) => {
+    try {
+      const row = db
+        .prepare('SELECT content_mdx FROM snippets WHERE slug = ?')
+        .get(slug) as {content_mdx: string} | undefined;
+      return row?.content_mdx ?? null;
+    } catch {
+      return null;
+    }
+  });
   importExistingDocs(db, config.docsDir);
   purgeExpiredSessions(db);
   scheduler.start(30000);
@@ -260,14 +270,29 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
 
     const mem = process.memoryUsage();
     const buildStatus = builder.getStatus();
+    const activeDir = builder.getActiveBuildDir();
+    let dbSizeKb = 0;
+    try {
+      if (config.dbPath !== ':memory:' && fs.existsSync(config.dbPath)) {
+        dbSizeKb = Math.round(fs.statSync(config.dbPath).size / 1024);
+      }
+    } catch {
+      dbSizeKb = 0;
+    }
     const ok = dbOk;
 
     res.status(ok ? 200 : 503).json({
       status: ok ? 'ok' : 'degraded',
       dbOk,
+      dbSizeKb,
       buildReady,
       building: buildStatus.building,
       hasPreviousBuild: buildStatus.hasPreviousBuild,
+      activeBuildSlot: path.basename(activeDir),
+      lastBuildDurationMs: buildStatus.lastDurationMs,
+      lastBuildSuccessAt: buildStatus.lastSuccessAt,
+      htmlCacheEntries: htmlPageCache.size,
+      apiCacheEntries: publicCache.size,
       storage: storage.getActiveProvider(),
       freeDiskMb,
       memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
@@ -417,6 +442,21 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
       },
     }),
   );
+
+  // Serve local offline mermaid.min.js for the Admin Live Docusaurus Preview (zero bundle bloat)
+  const mermaidVendorPath = path.join(
+    config.repoRoot,
+    'node_modules',
+    'mermaid',
+    'dist',
+    'mermaid.min.js',
+  );
+  if (fs.existsSync(mermaidVendorPath)) {
+    app.get('/admin/vendor/mermaid.min.js', (_req, res) => {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.type('application/javascript; charset=utf-8').sendFile(mermaidVendorPath);
+    });
+  }
 
   // CMS Admin SPA (/admin)
   if (fs.existsSync(config.cmsWebDistDir)) {

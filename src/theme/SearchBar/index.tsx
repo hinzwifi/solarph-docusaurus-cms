@@ -11,6 +11,16 @@ interface SearchResultItem {
   content_type_name?: string;
 }
 
+interface WatcherQuickItem {
+  slug: string;
+  name: string;
+  prefix: string;
+  suffix: string;
+  decimals: number;
+  current_value: number | null;
+  current_period: string;
+}
+
 function slugToDocUrl(slug: string): string {
   const cleaned = slug
     .split('/')
@@ -23,8 +33,20 @@ export default function SearchBar(): React.ReactElement {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [watchers, setWatchers] = useState<WatcherQuickItem[]>([]);
+  const [activeIdx, setActiveIdx] = useState(0);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open || watchers.length > 0) return;
+    fetch('/api/public/watchers')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: {watchers?: WatcherQuickItem[]} | null) => {
+        if (d?.watchers) setWatchers(d.watchers.filter((w) => w.current_value !== null));
+      })
+      .catch(() => {});
+  }, [open, watchers.length]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -104,8 +126,24 @@ export default function SearchBar(): React.ReactElement {
                 ref={inputRef}
                 className={styles.input}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search guides, hardware, net metering..."
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActiveIdx(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setActiveIdx((i) => Math.min(results.length - 1, i + 1));
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setActiveIdx((i) => Math.max(0, i - 1));
+                  } else if (e.key === 'Enter' && results[activeIdx]) {
+                    e.preventDefault();
+                    setOpen(false);
+                    window.location.href = slugToDocUrl(results[activeIdx].slug);
+                  }
+                }}
+                placeholder="Search guides, hardware, live rates... (↑↓ Enter)"
                 enterKeyHint="search"
               />
               <button
@@ -118,6 +156,47 @@ export default function SearchBar(): React.ReactElement {
             </div>
 
             <div className={styles.results}>
+              {(() => {
+                const q = query.trim().toLowerCase();
+                const matchedWatchers = q
+                  ? watchers.filter(
+                      (w) =>
+                        w.name.toLowerCase().includes(q) ||
+                        w.slug.toLowerCase().includes(q) ||
+                        q.includes('rate') ||
+                        q.includes('kwh'),
+                    )
+                  : watchers.slice(0, 3);
+                if (matchedWatchers.length === 0) return null;
+                return (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.4rem',
+                      padding: '0.5rem 0.75rem',
+                      borderBottom: '1px solid var(--ifm-color-emphasis-200)',
+                    }}
+                  >
+                    {matchedWatchers.slice(0, 4).map((w) => (
+                      <span
+                        key={w.slug}
+                        style={{
+                          fontSize: '0.76rem',
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: 999,
+                          background: 'var(--ifm-color-emphasis-100)',
+                          border: '1px solid var(--ifm-color-emphasis-300)',
+                        }}
+                      >
+                        <strong>{w.name}:</strong> {w.prefix}
+                        {w.current_value?.toFixed(w.decimals)}
+                        {w.suffix}
+                      </span>
+                    ))}
+                  </div>
+                );
+              })()}
               {loading ? (
                 <div className={styles.empty}>Searching...</div>
               ) : results.length === 0 ? (
@@ -127,11 +206,17 @@ export default function SearchBar(): React.ReactElement {
                     : 'Type to search across all published documentation.'}
                 </div>
               ) : (
-                results.map((item) => (
+                results.map((item, idx) => (
                   <Link
                     key={item.id}
                     to={slugToDocUrl(item.slug)}
                     className={styles.resultItem}
+                    style={
+                      idx === activeIdx
+                        ? {outline: '2px solid var(--ifm-color-primary)', outlineOffset: -2}
+                        : undefined
+                    }
+                    onMouseEnter={() => setActiveIdx(idx)}
                     onClick={() => setOpen(false)}
                   >
                     <div className={styles.resultTop}>

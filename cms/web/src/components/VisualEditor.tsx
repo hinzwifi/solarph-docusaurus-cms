@@ -42,10 +42,12 @@ import {
 import {
   api,
   type ContentType,
+  type GlossaryItem,
   type MediaItem,
   type Post,
   type PostRevision,
   type PostTemplate,
+  type SnippetItem,
   type User,
   type WatcherItem,
 } from '../api/client';
@@ -59,12 +61,16 @@ const WIDGET_TAG_MAP: Record<string, string> = {
   livecountergrid: 'LiveCounterGrid',
   liveticker: 'LiveTicker',
   livecountertable: 'LiveCounterTable',
+  solarsizer: 'SolarSizer',
+  paybackcalculator: 'PaybackCalculator',
+  applianceloadcalc: 'ApplianceLoadCalc',
+  glossaryterm: 'GlossaryTerm',
 };
 
 function normalizeMdxWidgets(md: string): string {
   // Unescape tiptap-markdown escaped widget tags (&lt;LiveCounter ... /&gt; or \<LiveCounter ... /\>)
   let out = md.replace(
-    /(?:&lt;|\\?<)(\/?)(livecountertable|livecountergrid|livecounter|liveticker)([^&>\n]*?)(?:\/?)(?:&gt;|\\?>)(?:\s*(?:&lt;|\\?<)\/\2(?:&gt;|\\?>))?/gi,
+    /(?:&lt;|\\?<)(\/?)(livecountertable|livecountergrid|livecounter|liveticker|solarsizer|paybackcalculator|applianceloadcalc|glossaryterm)([^&>\n]*?)(?:\/?)(?:&gt;|\\?>)(?:\s*(?:&lt;|\\?<)\/\2(?:&gt;|\\?>))?/gi,
     (_full, closing: string, rawTag: string, rawAttrs: string) => {
       if (closing) return '';
       const properTag = WIDGET_TAG_MAP[rawTag.toLowerCase()] || rawTag;
@@ -73,13 +79,17 @@ function normalizeMdxWidgets(md: string): string {
         .replace(/\bshowhistory(?:=["'][^"']*["'])?/gi, 'showHistory')
         .replace(/\bcompact(?:=["'][^"']*["'])?/gi, 'compact')
         .replace(/\bshowcalculator(?:=["'][^"']*["'])?/gi, 'showCalculator')
+        .replace(/\bwatcherid=/gi, 'watcherId=')
         .replace(/\s+/g, ' ')
         .trim();
       return cleanAttrs ? `<${properTag} ${cleanAttrs} />` : `<${properTag} />`;
     },
   );
   // Collapse any accidental trailing closing tags
-  out = out.replace(/<\/(LiveCounter|LiveCounterGrid|LiveTicker|LiveCounterTable)>/gi, '');
+  out = out.replace(
+    /<\/(LiveCounter|LiveCounterGrid|LiveTicker|LiveCounterTable|SolarSizer|PaybackCalculator|ApplianceLoadCalc|GlossaryTerm)>/gi,
+    '',
+  );
   return out;
 }
 
@@ -87,7 +97,7 @@ function escapeWidgetsForTiptap(md: string): string {
   // Escape PascalCase MDX widget tags before handing to ProseMirror/tiptap-markdown
   // so ProseMirror renders them as visible text instead of stripping unknown HTML elements.
   return normalizeMdxWidgets(md).replace(
-    /<(LiveCounterTable|LiveCounterGrid|LiveCounter|LiveTicker)([^>\n]*?)\/>/g,
+    /<(LiveCounterTable|LiveCounterGrid|LiveCounter|LiveTicker|SolarSizer|PaybackCalculator|ApplianceLoadCalc|GlossaryTerm)([^>\n]*?)\/>/g,
     (_m, tag: string, attrs: string) => `&lt;${tag}${attrs}/&gt;`,
   );
 }
@@ -158,7 +168,13 @@ export default function VisualEditor({
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [watchers, setWatchers] = useState<WatcherItem[]>([]);
+  const [snippets, setSnippets] = useState<SnippetItem[]>([]);
+  const [glossary, setGlossary] = useState<GlossaryItem[]>([]);
+  const [allPosts, setAllPosts] = useState<Post[]>([]);
+  const [showDocLinkPicker, setShowDocLinkPicker] = useState(false);
+  const [docLinkQuery, setDocLinkQuery] = useState('');
   const [showWidgetPicker, setShowWidgetPicker] = useState(false);
+  const previewScrollRef = useRef<HTMLDivElement | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [revisions, setRevisions] = useState<PostRevision[]>([]);
   const [selectedRev, setSelectedRev] = useState<PostRevision | null>(null);
@@ -213,6 +229,9 @@ export default function VisualEditor({
         if (d?.watchers) setWatchers(d.watchers);
       })
       .catch(() => {});
+    api.listSnippets().then((r) => setSnippets(r.snippets)).catch(() => {});
+    api.listGlossary().then((r) => setGlossary(r.terms)).catch(() => {});
+    api.listPosts().then((r) => setAllPosts(r.posts)).catch(() => {});
   }, [draftStorageKey]);
 
   const watcherGroups = useMemo(
@@ -1035,10 +1054,18 @@ export default function VisualEditor({
           <button
             type="button"
             className={`btn btnSm ${showWidgetPicker ? 'btnPrimary' : ''}`}
-            title="Insert Live Watcher Widget (Cube, Flex Grid, Ticker, or Table)"
+            title="Insert Live Watcher, Calculator, Snippet, or Glossary Term"
             onClick={() => setShowWidgetPicker((v) => !v)}
           >
-            <Radio size={14} /> + Live Widget
+            <Radio size={14} /> + Widgets &amp; Snippets
+          </button>
+          <button
+            type="button"
+            className={`btn btnSm ${showDocLinkPicker ? 'btnPrimary' : ''}`}
+            title="Insert Internal Doc Link ([[ Wiki-Link)"
+            onClick={() => setShowDocLinkPicker((v) => !v)}
+          >
+            [[ Link Doc
           </button>
           <select
             className="select"
@@ -1156,6 +1183,129 @@ export default function VisualEditor({
                 </div>
               </>
             )}
+            <div className="toolbar" style={{gap: '0.4rem', flexWrap: 'wrap', paddingTop: '0.35rem', borderTop: '1px solid var(--border)'}}>
+              <span style={{fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)'}}>
+                Solar Calculators:
+              </span>
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={() => insertMarkdownSnippet('<SolarSizer />')}
+              >
+                + Solar Sizer
+              </button>
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={() => insertMarkdownSnippet('<PaybackCalculator />')}
+              >
+                + Payback ROI Calc
+              </button>
+              <button
+                type="button"
+                className="btn btnSm"
+                onClick={() => insertMarkdownSnippet('<ApplianceLoadCalc />')}
+              >
+                + Appliance Load Calc
+              </button>
+            </div>
+            {snippets.length > 0 && (
+              <div className="toolbar" style={{gap: '0.4rem', flexWrap: 'wrap', paddingTop: '0.35rem', borderTop: '1px solid var(--border)'}}>
+                <span style={{fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)'}}>
+                  Reusable Snippets:
+                </span>
+                {snippets.map((sn) => (
+                  <button
+                    key={sn.id}
+                    type="button"
+                    className="btn btnSm"
+                    title={sn.description || sn.slug}
+                    onClick={() => insertMarkdownSnippet(`{{snippet:${sn.slug}}}`)}
+                  >
+                    {sn.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {glossary.length > 0 && (
+              <div className="toolbar" style={{gap: '0.4rem', flexWrap: 'wrap', paddingTop: '0.35rem', borderTop: '1px solid var(--border)'}}>
+                <span style={{fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)'}}>
+                  Glossary Tooltip:
+                </span>
+                {glossary.slice(0, 12).map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className="btn btnSm"
+                    title={g.definition}
+                    onClick={() => insertMarkdownSnippet(`<GlossaryTerm term="${g.term}" />`)}
+                  >
+                    {g.term}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {showDocLinkPicker && (
+          <div
+            className="stack"
+            style={{
+              padding: '0.6rem 0.85rem',
+              borderBottom: '1px solid var(--border)',
+              background: 'var(--surface-subtle)',
+              gap: '0.45rem',
+            }}
+          >
+            <div className="rowBetween">
+              <strong style={{fontSize: '0.82rem'}}>Insert Internal Guide Link ([[ Wiki-Link)</strong>
+              <button type="button" className="btn btnSm" onClick={() => setShowDocLinkPicker(false)}>
+                <X size={13} />
+              </button>
+            </div>
+            <input
+              className="input"
+              placeholder="Search guides by title or slug..."
+              value={docLinkQuery}
+              onChange={(e) => setDocLinkQuery(e.target.value)}
+              autoFocus
+            />
+            <div className="toolbar" style={{gap: '0.35rem', flexWrap: 'wrap', maxHeight: 130, overflowY: 'auto'}}>
+              {allPosts
+                .filter((p) => {
+                  const q = docLinkQuery.trim().toLowerCase();
+                  return !q || p.title.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+                })
+                .slice(0, 12)
+                .map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="btn btnSm"
+                    onClick={() => {
+                      const cleanSlug = p.slug
+                        .split('/')
+                        .map((seg) => seg.replace(/^\d+-/, ''))
+                        .join('/');
+                      const mdLink = `[${p.title}](/docs/${cleanSlug})`;
+                      if (editor && (editorMode === 'visual' || editorMode === 'split')) {
+                        editor
+                          .chain()
+                          .focus()
+                          .insertContent(`<a href="/docs/${cleanSlug}">${p.title}</a> `)
+                          .run();
+                      } else {
+                        setBodyMdx((prev) => `${prev}\n${mdLink}`);
+                      }
+                      setShowDocLinkPicker(false);
+                      setDocLinkQuery('');
+                    }}
+                  >
+                    {p.title}
+                  </button>
+                ))}
+            </div>
           </div>
         )}
 
@@ -1219,7 +1369,32 @@ export default function VisualEditor({
         )}
 
         {editorMode === 'visual' ? (
-          <div className="tiptapSurface">
+          <div
+            className="tiptapSurface"
+            onDrop={(e) => {
+              const files = Array.from(e.dataTransfer.files || []).filter((f) =>
+                f.type.startsWith('image/'),
+              );
+              if (files.length > 0) {
+                e.preventDefault();
+                void uploadAndInsertImages(files);
+              }
+            }}
+            onDragOver={(e) => {
+              if (Array.from(e.dataTransfer.types || []).includes('Files')) {
+                e.preventDefault();
+              }
+            }}
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData?.files || []).filter((f) =>
+                f.type.startsWith('image/'),
+              );
+              if (files.length > 0) {
+                e.preventDefault();
+                void uploadAndInsertImages(files);
+              }
+            }}
+          >
             <EditorContent editor={editor} />
           </div>
         ) : editorMode === 'split' ? (
@@ -1228,27 +1403,59 @@ export default function VisualEditor({
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
               borderTop: '1px solid var(--border)',
+              gap: '0.5rem',
             }}
           >
-            <div className="tiptapSurface" style={{borderRight: '1px solid var(--border)'}}>
+            <div
+              className="tiptapSurface"
+              style={{
+                borderRight: '1px solid var(--border)',
+                maxHeight: 680,
+                overflowY: 'auto',
+              }}
+              onScroll={(e) => {
+                const src = e.currentTarget;
+                const dst = previewScrollRef.current;
+                if (!dst) return;
+                const maxSrc = src.scrollHeight - src.clientHeight;
+                const maxDst = dst.scrollHeight - dst.clientHeight;
+                if (maxSrc > 0 && maxDst > 0) {
+                  dst.scrollTop = (src.scrollTop / maxSrc) * maxDst;
+                }
+              }}
+              onDrop={(e) => {
+                const files = Array.from(e.dataTransfer.files || []).filter((f) =>
+                  f.type.startsWith('image/'),
+                );
+                if (files.length > 0) {
+                  e.preventDefault();
+                  void uploadAndInsertImages(files);
+                }
+              }}
+              onDragOver={(e) => {
+                if (Array.from(e.dataTransfer.types || []).includes('Files')) {
+                  e.preventDefault();
+                }
+              }}
+              onPaste={(e) => {
+                const files = Array.from(e.clipboardData?.files || []).filter((f) =>
+                  f.type.startsWith('image/'),
+                );
+                if (files.length > 0) {
+                  e.preventDefault();
+                  void uploadAndInsertImages(files);
+                }
+              }}
+            >
               <EditorContent editor={editor} />
             </div>
-            <div style={{background: 'var(--surface)'}}>
-              <div
-                style={{
-                  padding: '0.4rem 0.85rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  color: 'var(--text-muted)',
-                  borderBottom: '1px solid var(--border)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                Live Docusaurus Preview
-              </div>
-              <LiveMdxPreview markdown={bodyMdx} watchers={watchers} />
-            </div>
+            <LiveMdxPreview
+              markdown={bodyMdx}
+              watchers={watchers}
+              snippets={snippets}
+              glossary={glossary}
+              scrollRef={previewScrollRef}
+            />
           </div>
         ) : (
           <textarea
