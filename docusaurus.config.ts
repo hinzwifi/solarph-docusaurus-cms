@@ -16,6 +16,8 @@ interface SiteBranding {
   announcementText?: string;
   announcementBg?: string;
   announcementTextColor?: string;
+  analyticsScriptUrl?: string;
+  analyticsDomain?: string;
 }
 
 const defaultBranding: SiteBranding = {
@@ -48,11 +50,58 @@ try {
       announcementText: parsed.announcementText?.trim() || '',
       announcementBg: parsed.announcementBg?.trim() || '#2e8555',
       announcementTextColor: parsed.announcementTextColor?.trim() || '#ffffff',
+      analyticsScriptUrl: parsed.analyticsScriptUrl?.trim() || '',
+      analyticsDomain: parsed.analyticsDomain?.trim() || '',
     };
   }
 } catch {
   branding = defaultBranding;
 }
+
+function buildAnalyticsScripts(
+  rawScript?: string,
+  rawDomainOrId?: string,
+): Array<string | Record<string, string | boolean>> {
+  const input = (rawScript || '').trim();
+  if (!input) return [];
+
+  if (input.startsWith('<script')) {
+    const srcMatch = input.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    if (!srcMatch?.[1]) return [];
+    const attrs: Record<string, string | boolean> = {
+      src: srcMatch[1].trim(),
+      defer: /\bdefer\b/i.test(input) || !/\basync\b/i.test(input),
+    };
+    if (/\basync\b/i.test(input)) attrs.async = true;
+    const dataRe = /\b(data-[a-z0-9-]+)\s*=\s*["']([^"']+)["']/gi;
+    let m: RegExpExecArray | null;
+    while ((m = dataRe.exec(input)) !== null) {
+      attrs[m[1].toLowerCase()] = m[2];
+    }
+    return [attrs];
+  }
+
+  const attrs: Record<string, string | boolean> = {
+    src: input,
+    defer: true,
+  };
+  const extra = (rawDomainOrId || '').trim();
+  if (extra) {
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(extra);
+    if (isUuid) {
+      attrs['data-website-id'] = extra;
+    } else {
+      attrs['data-domain'] = extra;
+    }
+  }
+  return [attrs];
+}
+
+const analyticsScripts = buildAnalyticsScripts(
+  branding.analyticsScriptUrl,
+  branding.analyticsDomain,
+);
 
 const config: Config = {
   title: branding.title,
@@ -80,6 +129,8 @@ const config: Config = {
   },
 
   themes: ['@docusaurus/theme-mermaid'],
+
+  ...(analyticsScripts.length > 0 ? {scripts: analyticsScripts} : {}),
 
   i18n: {
     defaultLocale: 'en',
