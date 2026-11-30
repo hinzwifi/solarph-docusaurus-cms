@@ -90,13 +90,37 @@ function normalizeMdxWidgets(md: string): string {
     /<\/(LiveCounter|LiveCounterGrid|LiveTicker|LiveCounterTable|SolarSizer|PaybackCalculator|ApplianceLoadCalc|GlossaryTerm)>/gi,
     '',
   );
+  // Strip Tiptap v3 HTML <colgroup><col> blocks that break MDX v3 JSX compilation
+  out = out.replace(/<colgroup\b[^>]*>[\s\S]*?<\/colgroup>/gi, '');
+  out = out.replace(/<col\b([^>]*?)(?<!\/)>/gi, '<col$1 />');
   return out;
 }
 
+function collapseTableBlankLines(md: string): string {
+  const lines = md.split(/\r?\n/);
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const cur = lines[i];
+    const prev = out[out.length - 1] ?? '';
+    const next = lines[i + 1] ?? '';
+    if (
+      cur.trim() === '' &&
+      prev.trim().startsWith('|') &&
+      prev.trim().endsWith('|') &&
+      next.trim().startsWith('|') &&
+      next.trim().endsWith('|')
+    ) {
+      continue;
+    }
+    out.push(cur);
+  }
+  return out.join('\n');
+}
+
 function escapeWidgetsForTiptap(md: string): string {
-  // Escape PascalCase MDX widget tags before handing to ProseMirror/tiptap-markdown
-  // so ProseMirror renders them as visible text instead of stripping unknown HTML elements.
-  return normalizeMdxWidgets(md).replace(
+  // Collapse blank lines inside GFM tables so Tiptap parses them as visual editable tables,
+  // and escape PascalCase MDX widget tags so ProseMirror preserves them across edit/save cycles.
+  return collapseTableBlankLines(normalizeMdxWidgets(md)).replace(
     /<(LiveCounterTable|LiveCounterGrid|LiveCounter|LiveTicker|SolarSizer|PaybackCalculator|ApplianceLoadCalc|GlossaryTerm)([^>\n]*?)\/>/g,
     (_m, tag: string, attrs: string) => `&lt;${tag}${attrs}/&gt;`,
   );

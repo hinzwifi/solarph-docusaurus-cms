@@ -606,6 +606,32 @@ button {
   outline-offset: 2px;
 }
 
+.tiptapSurface .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9rem 0;
+  table-layout: auto;
+  font-size: 0.9rem;
+}
+
+.tiptapSurface .ProseMirror th,
+.tiptapSurface .ProseMirror td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.7rem;
+  vertical-align: top;
+  min-width: 80px;
+}
+
+.tiptapSurface .ProseMirror th {
+  background: var(--surface-subtle);
+  font-weight: 700;
+  text-align: left;
+}
+
+.tiptapSurface .ProseMirror .selectedCell {
+  background: rgba(30, 80, 65, 0.14);
+}
+
 .tiptapSurface .ProseMirror pre {
   background: #0d1117;
   color: #e6edf3;

@@ -74,20 +74,27 @@ function MermaidPreviewBlock({code}: {code: string}) {
         setErr('Mermaid renderer unavailable.');
         return;
       }
+      let renderId = '';
       try {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         mmd.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
+          suppressErrorRendering: true,
           theme: isDark ? 'dark' : 'default',
         });
-        const renderId = `${idRef.current}-${Date.now()}`;
+        renderId = `${idRef.current}-${Date.now()}`;
         const out = await mmd.render(renderId, code.trim());
         if (!cancelled) {
           setSvg(out.svg);
           setErr('');
         }
       } catch (e) {
+        // Mermaid v12 can inject an error div into document.body; remove it immediately
+        if (renderId) {
+          document.getElementById(`d${renderId}`)?.remove();
+          document.getElementById(renderId)?.remove();
+        }
         if (!cancelled) {
           setErr(e instanceof Error ? e.message : 'Mermaid syntax error');
         }

@@ -137,6 +137,26 @@ function expandSnippetsInMdx(body: string): string {
   });
 }
 
+function sanitizeMdxForDocusaurus(body: string): string {
+  // Process line-by-line while preserving fenced code blocks intact
+  const lines = body.split(/\r?\n/);
+  let inFence = false;
+  const out = lines.map((line) => {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      return line;
+    }
+    if (inFence) return line;
+    return line
+      .replace(/<colgroup\b[^>]*>[\s\S]*?<\/colgroup>/gi, '')
+      .replace(/<\/?colgroup\b[^>]*>/gi, '')
+      .replace(/<col\b([^>]*?)(?<!\/)>/gi, '<col$1 />')
+      .replace(/<br\b([^>]*?)(?<!\/)>/gi, '<br$1 />')
+      .replace(/<hr\b([^>]*?)(?<!\/)>/gi, '<hr$1 />');
+  });
+  return out.join('\n');
+}
+
 export function syncPostToDocusaurus(
   docsDir: string,
   post: PostSyncRecord,
@@ -188,7 +208,7 @@ export function syncPostToDocusaurus(
   }
   frontmatter.comments_enabled = Boolean(post.comments_enabled);
 
-  const expandedBody = expandSnippetsInMdx(post.body_mdx.trim());
+  const expandedBody = sanitizeMdxForDocusaurus(expandSnippetsInMdx(post.body_mdx.trim()));
   const fileContent = matter.stringify(`${expandedBody}\n`, frontmatter);
   fs.mkdirSync(path.dirname(fullPath), {recursive: true});
   fs.writeFileSync(fullPath, fileContent, 'utf-8');
