@@ -90,9 +90,12 @@ function normalizeMdxWidgets(md: string): string {
     /<\/(LiveCounter|LiveCounterGrid|LiveTicker|LiveCounterTable|SolarSizer|PaybackCalculator|ApplianceLoadCalc|GlossaryTerm)>/gi,
     '',
   );
-  // Strip Tiptap v3 HTML <colgroup><col> blocks that break MDX v3 JSX compilation
+  // Strip Tiptap v3 HTML <colgroup><col> blocks and inline string style="..." attrs that break MDX v3 JSX
   out = out.replace(/<colgroup\b[^>]*>[\s\S]*?<\/colgroup>/gi, '');
   out = out.replace(/<col\b([^>]*?)(?<!\/)>/gi, '<col$1 />');
+  out = out.replace(/(<(?:table|thead|tbody|tr|th|td|p|div|span)\b[^>]*?)\s+style=(?:"[^"]*"|'[^']*')/gi, '$1');
+  out = out.replace(/(<(?:th|td)\b[^>]*?)\s+colspan=/gi, '$1 colSpan=');
+  out = out.replace(/(<(?:th|td)\b[^>]*?)\s+rowspan=/gi, '$1 rowSpan=');
   return out;
 }
 

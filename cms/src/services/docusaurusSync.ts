@@ -152,7 +152,11 @@ function sanitizeMdxForDocusaurus(body: string): string {
       .replace(/<\/?colgroup\b[^>]*>/gi, '')
       .replace(/<col\b([^>]*?)(?<!\/)>/gi, '<col$1 />')
       .replace(/<br\b([^>]*?)(?<!\/)>/gi, '<br$1 />')
-      .replace(/<hr\b([^>]*?)(?<!\/)>/gi, '<hr$1 />');
+      .replace(/<hr\b([^>]*?)(?<!\/)>/gi, '<hr$1 />')
+      // MDX v3 / React JSX rejects string style="..." attributes (e.g. from Tiptap HTML tables)
+      .replace(/(<[a-zA-Z][^>]*?)\s+style=(?:"[^"]*"|'[^']*')/g, '$1')
+      .replace(/(<[a-zA-Z][^>]*?)\s+colspan=/gi, '$1 colSpan=')
+      .replace(/(<[a-zA-Z][^>]*?)\s+rowspan=/gi, '$1 rowSpan=');
   });
   return out.join('\n');
 }
