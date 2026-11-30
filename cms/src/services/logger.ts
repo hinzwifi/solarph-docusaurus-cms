@@ -29,6 +29,25 @@ export function requestLoggerMiddleware(
   res: Response,
   next: NextFunction,
 ): void {
+  const isApi = req.path.startsWith('/api');
+  if (!isApi && (req.method === 'GET' || req.method === 'HEAD')) {
+    const startedAt = Date.now();
+    res.on('finish', () => {
+      const durationMs = Date.now() - startedAt;
+      if (res.statusCode < 400 && durationMs < 1000) return;
+      const level: LogLevel = res.statusCode >= 500 ? 'error' : 'warn';
+      logEvent(level, 'http_request', {
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        durationMs,
+        ip: getClientIp(req),
+      });
+    });
+    next();
+    return;
+  }
+
   const reqId =
     (typeof req.headers['x-request-id'] === 'string' && req.headers['x-request-id'].trim()) ||
     crypto.randomBytes(6).toString('hex');

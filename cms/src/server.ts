@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -75,10 +76,36 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   applySavedStorageConfig(db, storage, secretBox);
   const notifier = new AppriseNotifier(db, secretBox);
 
-  // #3 Bounded LRU cache for public read endpoints (purged on write / build swap)
+  // #3 Bounded LRU cache for public read endpoints + hot static HTML pages (purged on write / build swap)
   const publicCache = new LruCache<{contentType: string; body: string}>(100, 30_000);
+  const htmlPageCache = new LruCache<{raw: Buffer; gzip: Buffer; etag: string}>(120, 5 * 60_000);
+  let redirectsCache: Map<string, {id: number; to_path: string; status_code: number}> | null = null;
+  let redirectsLoadedAt = 0;
+
+  const getRedirectsMap = () => {
+    const now = Date.now();
+    if (!redirectsCache || now - redirectsLoadedAt > 60_000) {
+      const rows = db
+        .prepare('SELECT id, from_path, to_path, status_code FROM redirects')
+        .all() as {id: number; from_path: string; to_path: string; status_code: number}[];
+      const map = new Map<string, {id: number; to_path: string; status_code: number}>();
+      for (const r of rows) {
+        map.set(r.from_path, {id: r.id, to_path: r.to_path, status_code: r.status_code});
+      }
+      redirectsCache = map;
+      redirectsLoadedAt = now;
+    }
+    return redirectsCache;
+  };
+
+  let cachedStaticDir = '';
+  let cachedStaticHandler: express.RequestHandler | null = null;
+
   const invalidatePublicCaches = () => {
     publicCache.clear();
+    htmlPageCache.clear();
+    cachedStaticDir = '';
+    cachedStaticHandler = null;
     clearOgImageCache();
   };
 
@@ -118,7 +145,8 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
   app.set('trust proxy', config.trustProxy);
   app.use(requestLoggerMiddleware);
   app.use(securityHeaders);
-  app.use((req, res, next) => {
+  // Only run CORS, cookies, JSON body parsing, CSRF, and session auth on /api routes
+  app.use('/api', (req, res, next) => {
     const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
     const proto = forwardedProto || req.protocol || 'http';
     const host = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
@@ -139,13 +167,13 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
       credentials: true,
     })(req, res, next);
   });
-  app.use(cookieParser());
-  app.use(express.json({limit: '2mb'}));
-  app.use(csrfOriginCheck(config.allowedOrigins));
-  app.use(attachAuth(db));
+  app.use('/api', cookieParser());
+  app.use('/api', express.json({limit: '2mb'}));
+  app.use('/api', csrfOriginCheck(config.allowedOrigins));
+  app.use('/api', attachAuth(db));
 
   // #2 Lightweight gzip compression for JSON/text/XML API responses > 1KB
-  app.use((req, res, next) => {
+  app.use('/api', (req, res, next) => {
     const acceptEnc = String(req.headers['accept-encoding'] || '');
     if (!acceptEnc.includes('gzip') || req.method === 'HEAD') {
       next();
@@ -167,12 +195,15 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     next();
   });
 
-  // Invalidate public cache automatically on any authenticated write mutation
+  // Invalidate public cache & redirects cache automatically on any authenticated write mutation
   app.use('/api', (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
       res.on('finish', () => {
         if (res.statusCode < 400 && !req.path.startsWith('/analytics/track')) {
           publicCache.clear();
+          if (req.path.startsWith('/redirects')) {
+            redirectsCache = null;
+          }
         }
       });
     }
@@ -354,7 +385,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     void next;
   });
 
-  // 301 Redirect Manager middleware (#4)
+  // 301 Redirect Manager middleware (#4) — served from in-memory Map (0 SQLite reads on miss)
   app.use((req, res, next) => {
     if (
       req.method !== 'GET' ||
@@ -365,9 +396,7 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
       next();
       return;
     }
-    const rule = db
-      .prepare('SELECT id, to_path, status_code FROM redirects WHERE from_path = ?')
-      .get(req.path) as {id: number; to_path: string; status_code: number} | undefined;
+    const rule = getRedirectsMap().get(req.path);
     if (rule) {
       db.prepare('UPDATE redirects SET hits = hits + 1 WHERE id = ?').run(rule.id);
       res.redirect(rule.status_code || 301, rule.to_path);
@@ -398,37 +427,89 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     });
   }
 
-  // #1 & #2 Serve built Docusaurus site from active blue-green slot with tiered immutable/SWR caching
+  // #1 & #2 High-throughput RAM HTML cache + cached express.static per active Blue-Green slot
+  const getStaticHandler = () => {
+    const activeDir = builder.getActiveBuildDir();
+    if (!cachedStaticHandler || cachedStaticDir !== activeDir) {
+      cachedStaticDir = activeDir;
+      cachedStaticHandler = express.static(activeDir, {
+        etag: true,
+        setHeaders: (staticRes, filePath) => {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            staticRes.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (filePath.endsWith('.html')) {
+            staticRes.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
+          } else {
+            staticRes.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+          }
+        },
+      });
+    }
+    return {activeDir, handler: cachedStaticHandler};
+  };
+
+  const serveCachedHtml = (
+    req: express.Request,
+    res: express.Response,
+    cacheKey: string,
+    filePath: string,
+  ): boolean => {
+    let entry = htmlPageCache.get(cacheKey);
+    if (!entry) {
+      if (!fs.existsSync(filePath)) return false;
+      const raw = fs.readFileSync(filePath);
+      const gzip = zlib.gzipSync(raw, {level: 6});
+      const etag = `W/"${crypto.createHash('sha256').update(raw).digest('hex').slice(0, 16)}"`;
+      entry = {raw, gzip, etag};
+      htmlPageCache.set(cacheKey, entry);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
+    res.setHeader('ETag', entry.etag);
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('X-Cache', 'HIT-RAM');
+    if (req.headers['if-none-match'] === entry.etag) {
+      res.status(304).end();
+      return true;
+    }
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (acceptEnc.includes('gzip')) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Length', String(entry.gzip.length));
+      res.end(req.method === 'HEAD' ? undefined : entry.gzip);
+    } else {
+      res.setHeader('Content-Length', String(entry.raw.length));
+      res.end(req.method === 'HEAD' ? undefined : entry.raw);
+    }
+    return true;
+  };
+
   app.use('/', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
       next();
       return;
     }
-    const isHashedAsset = req.path.startsWith('/assets/');
-    express.static(builder.getActiveBuildDir(), {
-      etag: true,
-      maxAge: isHashedAsset ? '365d' : 0,
-      immutable: isHashedAsset,
-      setHeaders: (staticRes, filePath) => {
-        if (isHashedAsset) {
-          staticRes.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        } else if (filePath.endsWith('.html')) {
-          staticRes.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
-        } else {
-          staticRes.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
-        }
-      },
-    })(req, res, next);
+    const {activeDir, handler} = getStaticHandler();
+    // Fast RAM path for HTML routes (no file extension or .html)
+    if ((req.method === 'GET' || req.method === 'HEAD') && !path.posix.extname(req.path)) {
+      const cleanRel = req.path.replace(/^\/+/, '').replace(/\.\./g, '');
+      const candidate = cleanRel
+        ? path.join(activeDir, cleanRel, 'index.html')
+        : path.join(activeDir, 'index.html');
+      if (serveCachedHtml(req, res, `${activeDir}:${req.path}`, candidate)) {
+        return;
+      }
+    }
+    handler(req, res, next);
   });
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
       next();
       return;
     }
-    const indexHtml = path.join(builder.getActiveBuildDir(), 'index.html');
-    if (fs.existsSync(indexHtml)) {
-      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
-      res.sendFile(indexHtml);
+    const activeDir = builder.getActiveBuildDir();
+    const indexHtml = path.join(activeDir, 'index.html');
+    if (serveCachedHtml(req, res, `${activeDir}:/index.html`, indexHtml)) {
       return;
     }
     next();
@@ -443,6 +524,8 @@ export function createCmsApp(customConfig?: Partial<AppConfig>): CmsAppInstance 
     builder.stop();
     scheduler.stop();
     publicCache.clear();
+    htmlPageCache.clear();
+    redirectsCache = null;
     clearOgImageCache();
     db.close();
   };
